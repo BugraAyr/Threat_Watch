@@ -1,0 +1,7 @@
+data/
+*.mp4
+*.pt
+*.pth
+*.npy
+__pycache__/
+.pytest_cache/
