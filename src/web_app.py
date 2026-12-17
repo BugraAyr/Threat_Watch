@@ -195,7 +195,7 @@ def _scan_single_video(video_path: Path, source_name: str, video_url: str, resul
     return out
 
 
-def create_app(results_dir=None, db_path: Path = SOC_DB, auto_start_demo: bool = True) -> FastAPI:
+def create_app(results_dir=None, db_path: Path = SOC_DB, auto_start_demo: bool = False) -> FastAPI:
     app = FastAPI(title="THREAT WATCH SOC")
     soc = SOCManager(results_dir=results_dir, db_path=db_path, auto_start_demo=auto_start_demo)
     live_sessions: dict[str, dict] = {}
@@ -287,6 +287,11 @@ def create_app(results_dir=None, db_path: Path = SOC_DB, auto_start_demo: bool =
     def api_delete_event(ev_id: str):
         if not soc.store.delete_event(ev_id):
             raise HTTPException(status_code=404, detail="Olay bulunamadı")
+        return {"ok": True, "stats": soc.store.stats()}
+
+    @app.delete("/api/events")
+    def api_clear_events():
+        soc.store.clear_all()
         return {"ok": True, "stats": soc.store.stats()}
 
     @app.get("/api/events/export")
@@ -447,6 +452,7 @@ def create_app(results_dir=None, db_path: Path = SOC_DB, auto_start_demo: bool =
     async def api_live_frame(
         request: Request,
         session_id: str = Query(default="webcam"),
+        source_label: str = Query(default="Canlı Kamera"),
         model: str = Query(default="auto"),
         threshold: float = Query(default=THRESHOLD),
         smooth: int = Query(default=3),
@@ -495,8 +501,8 @@ def create_app(results_dir=None, db_path: Path = SOC_DB, auto_start_demo: bool =
             save_thumb(bgr, INCIDENTS_DIR / thumb_file)
             saved_clip = save_clip_mp4(st["buf_bgr"], 4.0, INCIDENTS_DIR / clip_file)
             event = soc.store.add_event({
-                "id": ev_id, "camera_id": "cam-webcam", "camera_name": "CAM-04 · YEREL WEBCAM",
-                "mode": "webcam", "status": "OPEN", "prob": round(p, 4), "model": active_name,
+                "id": ev_id, "camera_id": session_id, "camera_name": source_label,
+                "mode": "live", "status": "OPEN", "prob": round(p, 4), "model": active_name,
                 "created_at": datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
                 "time_range": f"son {len(st['buf_bgr'])/4.0:.1f} sn",
                 "thumb_file": thumb_file, "clip_file": clip_file if saved_clip else None,

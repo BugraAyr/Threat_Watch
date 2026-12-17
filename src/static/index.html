@@ -3,766 +3,682 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>THREAT WATCH SOC — AI Güvenlik Operasyon Merkezi</title>
+<title>THREAT WATCH — Canlı Kamera & MOBESE Şiddet Tespiti</title>
 <style>
   :root {
-    --bg: #05080b;
-    --panel: #0b1116;
-    --panel2: #101920;
-    --line: #1d2c36;
-    --dim: #7b93a0;
-    --text: #dce8ee;
-    --amber: #f2c230;
+    --bg: #070b0f;
+    --panel: #0e141b;
+    --panel2: #141d26;
+    --line: #21303d;
+    --dim: #8398a6;
+    --text: #e6eff4;
+    --amber: #f5c542;
     --red: #ff3b30;
     --green: #2ee58d;
-    --cyan: #38bdf8;
-    --mono: 'JetBrains Mono', 'Cascadia Code', 'Consolas', monospace;
     --sans: 'Inter', 'Segoe UI', system-ui, sans-serif;
+    --mono: 'JetBrains Mono', 'Consolas', monospace;
   }
   * { box-sizing: border-box; margin: 0; padding: 0; }
-  body {
-    background: radial-gradient(1200px 600px at 10% -10%, #0f2330 0%, var(--bg) 55%);
-    color: var(--text); font-family: var(--sans); min-height: 100vh;
-  }
-  .wrap { max-width: 1460px; margin: 0 auto; padding: 12px 16px 26px; }
+  body { background: var(--bg); color: var(--text); font-family: var(--sans); min-height: 100vh; }
+  .wrap { max-width: 1280px; margin: 0 auto; padding: 16px 20px 32px; }
 
-  /* Header & KPI strip */
+  /* Header */
   header {
     display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
-    border-bottom: 1px solid var(--line); padding-bottom: 10px; margin-bottom: 12px;
+    padding-bottom: 14px; border-bottom: 1px solid var(--line); margin-bottom: 16px;
   }
-  .brand h1 { font-family: var(--mono); font-size: 1.25rem; letter-spacing: .26em; color: var(--amber); }
-  .brand small { font-family: var(--mono); font-size: .7rem; color: var(--dim); letter-spacing: .1em; }
-  .kpis { display: flex; gap: 8px; flex-wrap: wrap; }
-  .kpi {
-    background: var(--panel); border: 1px solid var(--line); border-radius: 5px;
-    padding: 5px 11px; display: flex; flex-direction: column; min-width: 96px;
+  .brand { display: flex; align-items: center; gap: 12px; }
+  .brand h1 { font-size: 1.2rem; font-weight: 700; letter-spacing: .08em; color: var(--text); }
+  .brand h1 span { color: var(--amber); }
+  .chip {
+    font-family: var(--mono); font-size: .72rem; padding: 4px 10px; border-radius: 99px;
+    background: var(--panel); border: 1px solid var(--line); color: var(--dim);
   }
-  .kpi span { font-family: var(--mono); font-size: .62rem; color: var(--dim); letter-spacing: .1em; text-transform: uppercase; }
-  .kpi b { font-family: var(--mono); font-size: .95rem; }
-  .kpi.hot { border-color: rgba(255,59,48,.6); } .kpi.hot b { color: var(--red); }
-  .kpi.ok { border-color: rgba(46,229,141,.4); } .kpi.ok b { color: var(--green); }
+  .chip.ok { color: var(--green); border-color: rgba(46,229,141,.35); }
 
-  /* Tabs & toolbar */
-  .topbar { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
-  nav.tabs { display: flex; gap: 7px; flex-wrap: wrap; }
-  .tab-btn {
-    font-family: var(--mono); font-size: .76rem; letter-spacing: .12em;
-    padding: 8px 14px; border: 1px solid var(--line); background: var(--panel); color: var(--dim);
-    border-radius: 5px; cursor: pointer; transition: .15s;
+  nav.tabs { display: flex; gap: 6px; }
+  .tab {
+    font-size: .85rem; font-weight: 600; padding: 8px 16px; border-radius: 6px;
+    border: 1px solid var(--line); background: var(--panel); color: var(--dim); cursor: pointer;
   }
-  .tab-btn:hover { color: var(--text); border-color: #314959; }
-  .tab-btn.active { background: rgba(242,194,48,.13); color: var(--amber); border-color: var(--amber); }
-  .tab-panel { display: none; }
-  .tab-panel.active { display: block; }
+  .tab:hover { color: var(--text); }
+  .tab.active { background: var(--amber); color: #070b0f; border-color: var(--amber); }
+  .panel-view { display: none; }
+  .panel-view.active { display: block; }
+
+  /* Layout */
+  .grid { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(320px, .9fr); gap: 16px; align-items: start; }
+  @media (max-width: 920px) { .grid { grid-template-columns: 1fr; } }
+
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 16px; }
+  .card + .card { margin-top: 14px; }
+  .card-head {
+    display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;
+    font-size: .8rem; font-weight: 600; color: var(--dim); letter-spacing: .04em; text-transform: uppercase;
+  }
+
+  /* Video Stage */
+  .stage {
+    position: relative; aspect-ratio: 16 / 9; background: #030508; border: 2px solid var(--line);
+    border-radius: 8px; overflow: hidden; display: flex; align-items: center; justify-content: center;
+    transition: border-color .18s, box-shadow .18s;
+  }
+  .stage.alarm { border-color: var(--red); box-shadow: 0 0 32px rgba(255,59,48,.38); }
+  .stage.safe { border-color: rgba(46,229,141,.5); }
+  .stage video, .stage img { width: 100%; height: 100%; object-fit: contain; display: none; background: #000; }
+  .stage video.show, .stage img.show { display: block; }
+
+  .empty-picker {
+    position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center;
+    justify-content: center; gap: 14px; padding: 24px; text-align: center;
+  }
+  .empty-picker h2 { font-size: 1.05rem; font-weight: 600; color: var(--text); }
+  .empty-picker p { font-size: .84rem; color: var(--dim); max-width: 460px; line-height: 1.5; }
+  .picker-btns { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; margin-top: 4px; }
+
+  .hud-top {
+    position: absolute; top: 12px; left: 12px; right: 12px; display: none;
+    justify-content: space-between; align-items: center; pointer-events: none; z-index: 5;
+  }
+  .hud-top.show { display: flex; }
+  .pill {
+    font-family: var(--mono); font-size: .82rem; font-weight: 700; padding: 6px 12px;
+    border-radius: 6px; background: rgba(7,11,15,.84); border: 1px solid var(--line); backdrop-filter: blur(4px);
+  }
+  .pill.alarm { background: rgba(220,38,38,.92); color: #fff; border-color: #ff7a72; }
+  .pill.safe { color: var(--green); border-color: rgba(46,229,141,.5); }
+  .pill.wait { color: var(--amber); border-color: rgba(245,197,66,.4); }
 
   /* Buttons */
   button.btn, a.btn {
-    font-family: var(--mono); font-size: .74rem; letter-spacing: .08em; text-decoration: none;
-    padding: 7px 12px; border-radius: 4px; border: 1px solid var(--line); background: var(--panel2);
-    color: var(--text); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 5px;
-    transition: .14s;
+    font-size: .84rem; font-weight: 600; text-decoration: none; padding: 10px 16px; border-radius: 7px;
+    border: 1px solid var(--line); background: var(--panel2); color: var(--text); cursor: pointer;
+    display: inline-flex; align-items: center; justify-content: center; gap: 7px; transition: .14s;
   }
-  button.btn:hover, a.btn:hover { border-color: #3f5c70; background: #16242f; }
-  button.btn.primary { background: var(--amber); color: #05080b; border-color: var(--amber); font-weight: 700; }
-  button.btn.primary:hover { background: #ffd54f; }
-  button.btn.ok { background: rgba(46,229,141,.14); color: var(--green); border-color: rgba(46,229,141,.45); }
-  button.btn.danger { background: rgba(255,59,48,.14); color: #ff7a72; border-color: rgba(255,59,48,.45); }
-  button.btn.sm, a.btn.sm { padding: 4px 8px; font-size: .68rem; }
+  button.btn:hover, a.btn:hover { background: #1c2936; border-color: #3a5266; }
+  button.btn.primary { background: var(--amber); color: #070b0f; border-color: var(--amber); }
+  button.btn.primary:hover { background: #ffd45c; }
+  button.btn.danger { background: rgba(255,59,48,.16); color: #ff7b73; border-color: rgba(255,59,48,.45); }
+  button.btn.sm, a.btn.sm { padding: 5px 10px; font-size: .76rem; }
 
-  /* SOC Command Layout */
-  .soc-grid { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(330px, .85fr); gap: 14px; align-items: start; }
-  @media (max-width: 1080px) { .soc-grid { grid-template-columns: 1fr; } }
+  /* Quick public links */
+  .helper-bar {
+    margin-top: 12px; padding: 10px 12px; border-radius: 7px; background: var(--panel2);
+    border: 1px solid var(--line); font-size: .8rem; color: var(--dim);
+    display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap;
+  }
+  .helper-bar a { color: var(--amber); text-decoration: none; font-weight: 600; }
+  .helper-bar a:hover { text-decoration: underline; }
 
-  /* 2x2 Camera Wall */
-  .cam-wall { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-  @media (max-width: 720px) { .cam-wall { grid-template-columns: 1fr; } }
-  .cam-tile {
-    background: #060a0d; border: 2px solid var(--line); border-radius: 6px; overflow: hidden;
-    display: flex; flex-direction: column; transition: border-color .15s, box-shadow .15s;
+  /* IP Camera inline form */
+  .ip-form {
+    display: none; gap: 8px; margin-top: 12px; flex-wrap: wrap; align-items: center;
+    padding: 12px; background: var(--panel2); border: 1px solid var(--line); border-radius: 7px;
   }
-  .cam-tile.threat {
-    border-color: var(--red);
-    box-shadow: 0 0 0 1px rgba(255,59,48,.4), 0 0 28px rgba(255,59,48,.35);
-    animation: borderPulse 1.1s infinite;
-  }
-  .cam-tile.clear { border-color: rgba(46,229,141,.35); }
-  .cam-head {
-    display: flex; justify-content: space-between; align-items: center; gap: 6px;
-    padding: 6px 10px; background: var(--panel); border-bottom: 1px solid var(--line);
-    font-family: var(--mono); font-size: .72rem;
-  }
-  .cam-head b { color: var(--text); letter-spacing: .06em; }
-  .cam-head small { color: var(--dim); font-size: .65rem; }
-  .cam-view { position: relative; aspect-ratio: 16 / 9; background: #020406; overflow: hidden; }
-  .cam-view img, .cam-view video { width: 100%; height: 100%; object-fit: cover; display: block; }
-  .cam-overlay {
-    position: absolute; top: 8px; left: 8px; right: 8px; display: flex; justify-content: space-between;
-    pointer-events: none;
-  }
-  .pill {
-    font-family: var(--mono); font-size: .7rem; font-weight: 700; letter-spacing: .1em;
-    padding: 3px 8px; border-radius: 3px; background: rgba(5,8,11,.82); border: 1px solid var(--line);
-  }
-  .pill.threat { background: rgba(220,38,38,.92); color: #fff; border-color: #ff7a72; }
-  .pill.clear { color: var(--green); border-color: rgba(46,229,141,.45); }
-  .pill.idle { color: var(--amber); border-color: rgba(242,194,48,.4); }
-  .cam-bar { height: 4px; background: #141f27; }
-  .cam-bar-fill { height: 100%; width: 0%; background: var(--green); transition: width .2s; }
-  .cam-bar-fill.hot { background: linear-gradient(90deg, var(--amber), var(--red)); }
-  .cam-foot {
-    display: flex; justify-content: space-between; align-items: center; padding: 6px 10px;
-    background: var(--panel); border-top: 1px solid var(--line); font-family: var(--mono); font-size: .68rem; color: var(--dim);
-  }
-  .cam-placeholder {
-    position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
-    gap: 8px; padding: 14px; text-align: center; color: var(--dim); font-size: .8rem;
+  .ip-form.open { display: flex; }
+  .ip-form input {
+    flex: 1; min-width: 240px; padding: 9px 12px; border-radius: 6px; border: 1px solid var(--line);
+    background: var(--bg); color: var(--text); font-family: var(--mono); font-size: .8rem;
   }
 
-  /* Alarm Triage Sidebar */
-  .card { background: linear-gradient(180deg, #0d151c, var(--panel)); border: 1px solid var(--line); border-radius: 6px; padding: 12px; }
-  .card + .card { margin-top: 12px; }
-  .card-title {
-    font-family: var(--mono); font-size: .72rem; letter-spacing: .16em; color: var(--dim);
-    text-transform: uppercase; display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;
+  /* Live chart */
+  .chart-wrap {
+    margin-top: 12px; background: #070c10; border: 1px solid var(--line); border-radius: 7px; padding: 6px;
   }
-  .triage-list { display: flex; flex-direction: column; gap: 9px; max-height: 670px; overflow-y: auto; padding-right: 2px; }
-  .ev-card {
-    background: var(--panel2); border: 1px solid var(--line); border-left: 3px solid var(--red);
-    border-radius: 5px; padding: 9px; display: flex; flex-direction: column; gap: 7px;
-  }
-  .ev-card.CONFIRMED { border-left-color: var(--amber); }
-  .ev-card.FALSE_ALARM { border-left-color: var(--dim); opacity: .72; }
-  .ev-card.RESOLVED { border-left-color: var(--green); opacity: .82; }
-  .ev-top { display: flex; gap: 9px; align-items: center; }
-  .ev-top img { width: 84px; height: 54px; object-fit: cover; border-radius: 3px; background: #000; cursor: pointer; flex-shrink: 0; }
-  .ev-info { flex: 1; min-width: 0; }
-  .ev-info b { font-family: var(--mono); font-size: .76rem; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .ev-meta { font-family: var(--mono); font-size: .68rem; color: var(--dim); display: flex; justify-content: space-between; margin-top: 2px; }
-  .ev-actions { display: flex; gap: 5px; flex-wrap: wrap; }
-  .st-tag { font-family: var(--mono); font-size: .64rem; padding: 2px 6px; border-radius: 3px; }
-  .st-OPEN { background: rgba(255,59,48,.2); color: #ff7a72; }
-  .st-CONFIRMED { background: rgba(242,194,48,.2); color: var(--amber); }
-  .st-FALSE_ALARM { background: rgba(123,147,160,.2); color: var(--dim); }
-  .st-RESOLVED { background: rgba(46,229,141,.2); color: var(--green); }
+  canvas.chart { width: 100%; height: 110px; display: block; }
 
-  /* Forensic & Settings */
-  .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 14px; }
-  .dropzone {
-    border: 1.5px dashed #2e4859; border-radius: 6px; padding: 22px; text-align: center;
-    background: rgba(16,25,32,.6); cursor: pointer;
+  /* Right Status Card */
+  .status-box {
+    padding: 16px; border-radius: 8px; background: var(--panel2); border: 1px solid var(--line);
   }
-  .dropzone:hover { border-color: var(--amber); }
-  .dropzone b { font-family: var(--mono); color: var(--amber); font-size: .88rem; }
-  .dropzone p { color: var(--dim); font-size: .8rem; margin-top: 5px; }
+  .status-box.alarm { border-color: var(--red); background: rgba(255,59,48,.08); }
+  .status-box.safe { border-color: rgba(46,229,141,.45); }
+  .status-label { font-size: .76rem; color: var(--dim); text-transform: uppercase; letter-spacing: .06em; }
+  .status-big { font-size: 1.65rem; font-weight: 800; margin: 4px 0 10px; color: var(--amber); }
+  .status-box.alarm .status-big { color: var(--red); }
+  .status-box.safe .status-big { color: var(--green); }
+  .bar { height: 10px; background: #0a1016; border-radius: 99px; overflow: hidden; position: relative; }
+  .bar-fill { height: 100%; width: 0%; background: var(--green); transition: width .15s; }
+  .bar-fill.hot { background: linear-gradient(90deg, var(--amber), var(--red)); }
+  .bar-thr { position: absolute; top: 0; bottom: 0; width: 2px; background: #fff; opacity: .7; }
+  .status-sub { font-family: var(--mono); font-size: .78rem; color: var(--dim); margin-top: 8px; display: flex; justify-content: space-between; }
+
+  /* Controls */
+  .ctrl { margin-top: 12px; }
+  .ctrl label { display: flex; justify-content: space-between; font-size: .8rem; color: var(--dim); margin-bottom: 5px; }
+  .ctrl input[type=range] { width: 100%; accent-color: var(--amber); }
+  .check { display: flex; align-items: center; gap: 8px; margin-top: 12px; font-size: .84rem; cursor: pointer; }
+  .check input { width: 16px; height: 16px; accent-color: var(--amber); }
+
+  /* Events */
+  .events { display: flex; flex-direction: column; gap: 8px; max-height: 410px; overflow-y: auto; }
+  .ev {
+    display: flex; gap: 10px; align-items: center; padding: 8px; border-radius: 7px;
+    background: var(--panel2); border: 1px solid var(--line);
+  }
+  .ev img { width: 78px; height: 50px; object-fit: cover; border-radius: 4px; background: #000; cursor: pointer; flex-shrink: 0; }
+  .ev-body { flex: 1; min-width: 0; }
+  .ev-body b { font-size: .8rem; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ev-body small { font-family: var(--mono); font-size: .72rem; color: var(--dim); }
+  .empty-ev { text-align: center; color: var(--dim); font-size: .82rem; padding: 20px 10px; border: 1px dashed var(--line); border-radius: 7px; }
+
+  /* Video file tab */
+  .drop {
+    border: 1.5px dashed #324a5e; border-radius: 8px; padding: 18px; text-align: center;
+    background: var(--panel2); cursor: pointer;
+  }
+  .drop:hover { border-color: var(--amber); }
   input[type=file] { display: none; }
-  .field { display: flex; flex-direction: column; gap: 5px; margin-top: 10px; }
-  .field label { font-family: var(--mono); font-size: .72rem; color: var(--dim); display: flex; justify-content: space-between; }
-  .field input[type=text], .field select {
-    background: var(--panel2); border: 1px solid var(--line); color: var(--text);
-    padding: 8px 10px; border-radius: 4px; font-family: var(--mono); font-size: .8rem;
-  }
-  .field input[type=range] { width: 100%; accent-color: var(--amber); }
 
-  table.tbl { width: 100%; border-collapse: collapse; font-family: var(--mono); font-size: .76rem; }
-  table.tbl th, table.tbl td { border-bottom: 1px solid var(--line); padding: 8px 10px; text-align: left; }
-  table.tbl th { color: var(--dim); font-size: .68rem; text-transform: uppercase; letter-spacing: .1em; }
-  .empty { color: var(--dim); font-size: .82rem; padding: 22px; text-align: center; border: 1px dashed var(--line); border-radius: 6px; }
-
-  /* Modals */
+  /* Modal */
   .modal-bg {
-    position: fixed; inset: 0; background: rgba(0,0,0,.78); display: none; align-items: center; justify-content: center;
-    z-index: 60; padding: 18px;
+    position: fixed; inset: 0; background: rgba(0,0,0,.78); display: none; align-items: center;
+    justify-content: center; z-index: 50; padding: 20px;
   }
   .modal-bg.open { display: flex; }
-  .modal { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; max-width: 760px; width: 100%; padding: 14px; }
-  .modal video, .modal img { width: 100%; max-height: 68vh; background: #000; border-radius: 4px; margin-top: 10px; object-fit: contain; }
-
-  @keyframes borderPulse { 50% { box-shadow: 0 0 0 1px rgba(255,59,48,.7), 0 0 38px rgba(255,59,48,.55); } }
+  .modal { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; max-width: 760px; width: 100%; padding: 14px; }
+  .modal video { width: 100%; max-height: 68vh; background: #000; border-radius: 6px; margin-top: 10px; }
 </style>
 </head>
 <body>
 <div class="wrap">
   <header>
     <div class="brand">
-      <h1>// THREAT WATCH · SOC</h1>
-      <small>ÇOKLU KAMERA AI GÜVENLİK OPERASYON MERKEZİ · RTSP / CCTV / WEBCAM / ADLİ TARAMA</small>
+      <h1>THREAT <span>WATCH</span></h1>
+      <span class="chip ok" id="modelChip">Model yükleniyor...</span>
     </div>
-    <div class="kpis">
-      <div class="kpi ok"><span>Aktif Kamera</span><b id="kpiCams">0/0</b></div>
-      <div class="kpi hot"><span>Açık Alarm</span><b id="kpiOpen">0</b></div>
-      <div class="kpi"><span>Onaylı</span><b id="kpiConf">0</b></div>
-      <div class="kpi"><span>Yanlış Alarm</span><b id="kpiFp">0</b></div>
-      <div class="kpi ok"><span>Model</span><b id="kpiModel">...</b></div>
-    </div>
+    <nav class="tabs">
+      <button class="tab active" data-tab="live">Canlı İzle</button>
+      <button class="tab" data-tab="video">Video Dosyası Tara</button>
+    </nav>
   </header>
 
-  <div class="topbar">
-    <nav class="tabs">
-      <button class="tab-btn active" data-tab="soc">KOMUTA MERKEZİ (2×2)</button>
-      <button class="tab-btn" data-tab="alarms">ALARM MERKEZİ (<span id="tabAlarmCnt">0</span>)</button>
-      <button class="tab-btn" data-tab="forensic">ADLİ TARAMA (TOPLU NVR)</button>
-      <button class="tab-btn" data-tab="settings">ENTEGRASYON & AYARLAR</button>
-    </nav>
-    <div style="display:flex;gap:8px;flex-wrap:wrap">
-      <label style="display:flex;align-items:center;gap:6px;font-family:var(--mono);font-size:.74rem;color:var(--dim);cursor:pointer">
-        <input type="checkbox" id="soundToggle" style="accent-color:var(--amber)"> Sesli Alarm
-      </label>
-      <button class="btn primary" id="openAddCamBtn">+ RTSP / IP KAMERA EKLE</button>
-    </div>
-  </div>
+  <!-- ==================== CANLI İZLE ==================== -->
+  <section class="panel-view active" id="view-live">
+    <div class="grid">
+      <div>
+        <div class="card">
+          <div class="card-head">
+            <span id="liveSourceTitle">CANLI KAYNAK</span>
+            <button class="btn danger sm" id="stopLiveBtn" style="display:none">■ Durdur</button>
+          </div>
 
-  <!-- ==================== TAB 1: KOMUTA MERKEZI ==================== -->
-  <section class="tab-panel active" id="tab-soc">
-    <div class="soc-grid">
-      <div class="cam-wall" id="camWall">
-        <!-- JS ile 3 CCTV + 4. slot Yerel Webcam doldurulur -->
+          <div class="stage" id="liveStage">
+            <video id="liveVideo" autoplay playsinline muted></video>
+            <img id="liveImg" alt="IP Kamera">
+            <div class="empty-picker" id="liveEmpty">
+              <h2>Bir canlı kamera veya MOBESE yayını bağla</h2>
+              <p>Kendi bilgisayar kameranı, tarayıcıda açık bir canlı MOBESE/şehir kamerası sekmesini ya da yerel IP/telefon kameranı tek tıkla bağlayabilirsin.</p>
+              <div class="picker-btns">
+                <button class="btn primary" id="btnWebcam">📷 Kendi Kameramı Bağla</button>
+                <button class="btn" id="btnScreen">🖥 Canlı MOBESE / Sekme İzle</button>
+                <button class="btn" id="btnIpToggle">📡 IP Kamera / Telefon</button>
+              </div>
+            </div>
+            <div class="hud-top" id="liveHud">
+              <span class="pill wait" id="livePill">HAZIRLANIYOR</span>
+              <span class="pill" id="liveProbPill">0.0%</span>
+            </div>
+          </div>
+
+          <div class="ip-form" id="ipForm">
+            <input type="text" id="ipUrlInput" placeholder="rtsp://... veya telefon IP Webcam: http://192.168.1.20:8080/video">
+            <button class="btn primary sm" id="btnIpConnect">Bağlan</button>
+          </div>
+
+          <div class="helper-bar">
+            <span>Public canlı kamera açmak için:
+              <a href="https://istanbuluseyret.ibb.gov.tr/" target="_blank" rel="noopener">İBB İstanbul'u Seyret ↗</a> ·
+              <a href="https://www.youtube.com/results?search_query=live+city+street+camera&sp=EgJAAQ%253D%253D" target="_blank" rel="noopener">YouTube Canlı Şehir Kameraları ↗</a>
+            </span>
+            <span>Açtığın sekmeyi <b>"Canlı MOBESE / Sekme İzle"</b> ile seç.</span>
+          </div>
+
+          <div class="chart-wrap">
+            <canvas class="chart" id="liveChart" width="800" height="110"></canvas>
+          </div>
+        </div>
       </div>
 
-      <div class="card">
-        <div class="card-title">
-          <span>CANLI ALARM TRİYAJ KUYRUĞU</span>
-          <button class="btn sm" id="refreshTriageBtn">↺</button>
+      <div>
+        <div class="card">
+          <div class="status-box" id="statusBox">
+            <div class="status-label">CANLI DURUM</div>
+            <div class="status-big" id="statusBig">BAĞLANTI YOK</div>
+            <div class="bar">
+              <div class="bar-fill" id="statusBar"></div>
+              <div class="bar-thr" id="statusThrMark" style="left:50%"></div>
+            </div>
+            <div class="status-sub">
+              <span id="statusPct">Olasılık: -</span>
+              <span id="statusLat"></span>
+            </div>
+          </div>
+
+          <div class="ctrl">
+            <label><span>Alarm Eşiği</span><b id="thrLbl">0.50</b></label>
+            <input type="range" id="thrRange" min="0.20" max="0.90" step="0.05" value="0.50">
+          </div>
+          <label class="check">
+            <input type="checkbox" id="soundChk">
+            <span>Şiddet algılandığında sesli uyarı çal</span>
+          </label>
         </div>
-        <div class="triage-list" id="triageList">
-          <div class="empty">Kameralar izleniyor... Şiddet tespit edildiğinde alarm ve kanıt klibi buraya anında düşer.</div>
+
+        <div class="card">
+          <div class="card-head">
+            <span>YAKALANAN OLAYLAR (<span id="evCount">0</span>)</span>
+            <button class="btn sm" id="clearEvBtn">Temizle</button>
+          </div>
+          <div class="events" id="evList">
+            <div class="empty-ev">Henüz kayıtlı olay yok. Canlı yayında şiddet algılandığında o anın 5 sn'lik klibi otomatik buraya kaydedilir.</div>
+          </div>
         </div>
       </div>
     </div>
   </section>
 
-  <!-- ==================== TAB 2: ALARM MERKEZI ==================== -->
-  <section class="tab-panel" id="tab-alarms">
-    <div class="card">
-      <div class="card-title" style="flex-wrap:wrap;gap:8px">
-        <span>KALICI OLAY VERİTABANI (SQLITE)</span>
-        <div style="display:flex;gap:6px;flex-wrap:wrap">
-          <button class="btn sm primary" data-filter="ALL">Tümü</button>
-          <button class="btn sm" data-filter="OPEN">Açık</button>
-          <button class="btn sm" data-filter="CONFIRMED">Onaylı</button>
-          <button class="btn sm" data-filter="FALSE_ALARM">Yanlış Alarm</button>
-          <button class="btn sm" data-filter="RESOLVED">Çözüldü</button>
-          <a class="btn sm" href="/api/events/export?fmt=csv">⬇ CSV</a>
-          <a class="btn sm" href="/api/events/export?fmt=json">⬇ JSON</a>
-        </div>
-      </div>
-      <div id="alarmGrid" class="grid2" style="grid-template-columns:repeat(auto-fill,minmax(310px,1fr))"></div>
-    </div>
-  </section>
-
-  <!-- ==================== TAB 3: ADLI TARAMA ==================== -->
-  <section class="tab-panel" id="tab-forensic">
-    <div class="card">
-      <div class="card-title">
-        <span>TOPLU NVR / ARŞİV TARAYICI — SAATLERCE KAYITTAN SADECE OLAYLARI ÇIKAR</span>
-      </div>
-      <div class="dropzone" id="batchDrop">
-        <b>+ BİRDEN FAZLA NVR / CCTV KAYDI SEÇ (TOPLU TARAMA)</b>
-        <p>Birden fazla .mp4 / .webm / .avi kaydı seçin — sistem hepsini sırayla tarayıp sadece şiddet içeren anları ve klipleri çıkarır.</p>
-        <input type="file" id="batchInput" accept="video/*" multiple>
-      </div>
-      <div style="display:flex;gap:10px;margin-top:12px;flex-wrap:wrap;align-items:center">
-        <button class="btn primary" id="demoBatchBtn">▶ 6 KLİPLİK DEMO NVR ARŞİVİNİ TARA</button>
-        <span id="batchStatus" style="font-family:var(--mono);font-size:.78rem;color:var(--dim)"></span>
-      </div>
-    </div>
-
-    <div class="card" id="batchResultCard" style="display:none">
-      <div class="card-title">
-        <span>TARAMA SONUÇLARI</span>
-        <span id="batchSummary"></span>
-      </div>
-      <div style="overflow-x:auto">
-        <table class="tbl">
-          <thead>
-            <tr><th>Kayıt</th><th>Süre</th><th>Karar</th><th>Tepe P(tehdit)</th><th>Tehdit Aralıkları</th><th>İşlem</th></tr>
-          </thead>
-          <tbody id="batchTbody"></tbody>
-        </table>
-      </div>
-    </div>
-  </section>
-
-  <!-- ==================== TAB 4: ENTEGRASYON & AYARLAR ==================== -->
-  <section class="tab-panel" id="tab-settings">
-    <div class="grid2">
-      <div class="card">
-        <div class="card-title"><span>MODEL VE ALARM POLİTİKASI</span></div>
-        <div class="field">
-          <label><span>GLOBAL ALARM EŞİĞİ</span><b id="cfgThrVal">0.50</b></label>
-          <input type="range" id="cfgThr" min="0.15" max="0.95" step="0.05" value="0.50">
-        </div>
-        <div class="field">
-          <label><span>YUMUŞATMA (SON N PENCERE ORTALAMASI)</span><b id="cfgSmoothVal">3</b></label>
-          <input type="range" id="cfgSmooth" min="1" max="6" step="1" value="3">
-        </div>
-        <div class="field">
-          <label><span>ALARM TEKRAR BEKLEME (COOLDOWN, SN)</span><b id="cfgCoolVal">8</b></label>
-          <input type="range" id="cfgCool" min="3" max="30" step="1" value="8">
-        </div>
-        <div class="field">
-          <label><span>AKTİF MODEL</span></label>
-          <select id="cfgModel">
-            <option value="auto">Otomatik (En İyi: gru)</option>
-            <option value="gru">gru (MobileNetV3 + BiGRU)</option>
-            <option value="baseline">baseline (MobileNetV3 + MeanPool)</option>
-          </select>
-        </div>
-        <div style="margin-top:12px">
-          <button class="btn primary" id="saveCfgBtn">AYARLARI KAYDET</button>
-          <span id="cfgSavedMsg" style="font-family:var(--mono);font-size:.75rem;color:var(--green);margin-left:8px"></span>
+  <!-- ==================== VİDEO DOSYASI TARA ==================== -->
+  <section class="panel-view" id="view-video">
+    <div class="grid">
+      <div>
+        <div class="card">
+          <div class="card-head">
+            <span>VİDEO OYNATICI</span>
+            <span id="vTime">0.0s / 0.0s</span>
+          </div>
+          <div class="stage" id="vStage">
+            <video id="vPlayer" controls playsinline></video>
+            <div class="empty-picker" id="vEmpty">
+              <h2>Bilgisayardan bir video seç</h2>
+              <p>Video oynarken şiddet geçen saniyeler kırmızı çerçeveyle vurgulanır; alttaki grafiğe tıklayıp doğrudan o ana atlayabilirsin.</p>
+            </div>
+            <div class="hud-top" id="vHud">
+              <span class="pill wait" id="vPill">BEKLEMEDE</span>
+              <span class="pill" id="vProbPill">0.0%</span>
+            </div>
+          </div>
+          <div class="chart-wrap" id="vChartWrap" style="cursor:pointer">
+            <canvas class="chart" id="vChart" width="800" height="110"></canvas>
+          </div>
         </div>
       </div>
 
-      <div class="card">
-        <div class="card-title"><span>WEBHOOK / DISCORD / SLACK BİLDİRİMİ</span></div>
-        <p style="font-size:.8rem;color:var(--dim);margin-bottom:8px">
-          Alarm oluştuğunda veya operatör onayladığında aşağıdaki URL'ye otomatik JSON bildirim gönderilir (Discord Webhook, Slack, n8n, Telegram köprüsü vb.).
-        </p>
-        <div class="field">
-          <label><span>WEBHOOK URL</span></label>
-          <input type="text" id="cfgWebhook" placeholder="https://discord.com/api/webhooks/...">
+      <div>
+        <div class="card">
+          <div class="drop" id="vDrop">
+            <b>+ Video Seç (MP4 / WEBM / AVI)</b>
+            <p style="font-size:.8rem;color:var(--dim);margin-top:4px">Sürükle-bırak veya tıkla</p>
+            <input type="file" id="vFile" accept="video/*">
+          </div>
+          <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap" id="vSamples"></div>
         </div>
-        <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">
-          <button class="btn primary" id="saveWhBtn">WEBHOOK KAYDET</button>
-          <button class="btn" id="testWhBtn">🔔 TEST BİLDİRİMİ GÖNDER</button>
-        </div>
-        <div id="whMsg" style="font-family:var(--mono);font-size:.75rem;color:var(--dim);margin-top:8px"></div>
 
-        <div style="margin-top:18px;padding-top:12px;border-top:1px solid var(--line)">
-          <div class="card-title" style="margin-bottom:6px"><span>HUMAN-IN-THE-LOOP MLOPS GERİ BİLDİRİMİ</span></div>
-          <p style="font-size:.8rem;color:var(--dim)" id="mlopsSummary">
-            Operatörün "Yanlış Alarm" işaretlediği olaylar <code>data/feedback/false_positives/</code> klasörüne otomatik kaydedilir.
-          </p>
+        <div class="card">
+          <div class="status-box" id="vBox">
+            <div class="status-label">ANALİZ SONUCU</div>
+            <div class="status-big" id="vBig">HAZIR</div>
+            <div class="bar"><div class="bar-fill" id="vBar"></div></div>
+            <div class="status-sub"><span id="vSub">Bir video seçin</span><span id="vDur"></span></div>
+          </div>
         </div>
       </div>
     </div>
   </section>
 </div>
 
-<!-- RTSP Kamera Ekleme Modalı -->
-<div class="modal-bg" id="addCamModal">
-  <div class="modal" style="max-width:480px">
-    <div class="card-title" style="margin-bottom:4px">
-      <span>YENİ RTSP / IP KAMERA VEYA AKIŞ EKLE</span>
-      <button class="btn sm" id="closeAddCam">✕</button>
-    </div>
-    <div class="field"><label><span>KAMERA ADI</span></label><input type="text" id="newCamName" placeholder="Örn: CAM-05 · ARKA BAHÇE"></div>
-    <div class="field"><label><span>KONUM</span></label><input type="text" id="newCamLoc" placeholder="Örn: Kat 2 · Kuzey"></div>
-    <div class="field"><label><span>RTSP URL veya VİDEO YOLU</span></label><input type="text" id="newCamSrc" placeholder="rtsp://kullanici:sifre@192.168.1.50:554/stream1"></div>
-    <div style="display:flex;gap:8px;margin-top:14px">
-      <button class="btn primary" id="confirmAddCam">KAMERAYI BAĞLA</button>
-    </div>
-  </div>
-</div>
-
-<!-- Kanıt / Kamera Büyütme Modalı -->
-<div class="modal-bg" id="mediaModal">
+<div class="modal-bg" id="clipModal">
   <div class="modal">
-    <div class="card-title" style="margin-bottom:0">
-      <span id="mediaModalTitle">KANIT OYNATICI</span>
-      <button class="btn sm" id="closeMediaModal">✕ KAPAT</button>
+    <div class="card-head" style="margin-bottom:0">
+      <span id="modalTitle">Olay Klibi</span>
+      <button class="btn sm" id="closeModal">✕ Kapat</button>
     </div>
-    <div id="mediaModalBody"></div>
+    <video id="modalVideo" controls autoplay playsinline></video>
   </div>
 </div>
 
-<canvas id="wcCanvas" width="256" height="192" style="display:none"></canvas>
+<canvas id="cap" width="256" height="192" style="display:none"></canvas>
 
 <script>
 const $ = id => document.getElementById(id);
-let alarmFilter = 'ALL';
-let lastOpenCount = 0;
+let liveMode = null; // 'webcam' | 'screen' | 'ip'
+let mediaStream = null;
+let liveTimer = null;
+let ipCamId = null;
+let inFlight = false;
+let liveHist = [];
+let sessionId = 's_' + Math.random().toString(36).slice(2, 9);
+let sourceLabel = 'Canlı Kamera';
 let audioCtx = null;
-let wcStream = null, wcTimer = null, wcInFlight = false;
-let renderedCamIds = '';
+let vData = null;
+
+// Tabs
+document.querySelectorAll('.tab').forEach(b => {
+  b.onclick = () => {
+    document.querySelectorAll('.tab').forEach(x => x.classList.remove('active'));
+    document.querySelectorAll('.panel-view').forEach(x => x.classList.remove('active'));
+    b.classList.add('active');
+    $('view-' + b.dataset.tab).classList.add('active');
+  };
+});
 
 function beep() {
-  if (!$('soundToggle').checked) return;
+  if (!$('soundChk').checked) return;
   try {
     audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
     const o = audioCtx.createOscillator(), g = audioCtx.createGain();
-    o.type = 'square'; o.frequency.value = 880; g.gain.value = 0.06;
+    o.type = 'sine'; o.frequency.value = 880; g.gain.value = 0.08;
     o.connect(g); g.connect(audioCtx.destination); o.start();
     setTimeout(() => o.stop(), 160);
   } catch (_) {}
 }
 
-// Tabs
-document.querySelectorAll('.tab-btn').forEach(b => {
-  b.onclick = () => {
-    document.querySelectorAll('.tab-btn').forEach(x => x.classList.remove('active'));
-    document.querySelectorAll('.tab-panel').forEach(x => x.classList.remove('active'));
-    b.classList.add('active');
-    $('tab-' + b.dataset.tab).classList.add('active');
-    if (b.dataset.tab === 'alarms') loadEvents();
-  };
-});
-
-// Boot
-async function boot() {
+async function init() {
   const info = await (await fetch('/api/info')).json();
-  const acc = info.active_model && info.metrics[info.active_model]
-    ? ` · ${(info.metrics[info.active_model].accuracy * 100).toFixed(1)}%` : '';
-  $('kpiModel').textContent = `${info.active_model || 'YOK'} (${info.device})${acc}`;
-  applyConfigToForm(info.config);
-  updateKPIs(info.stats);
-  await pollSOC();
-  await loadEvents();
-  setInterval(pollSOC, 1200);
-  setInterval(loadEvents, 3500);
-}
-
-function updateKPIs(stats, cams) {
-  if (stats) {
-    $('kpiOpen').textContent = stats.open;
-    $('kpiConf').textContent = stats.confirmed;
-    $('kpiFp').textContent = stats.false_alarm;
-    $('tabAlarmCnt').textContent = stats.total;
-    if (stats.open > lastOpenCount) beep();
-    lastOpenCount = stats.open;
-    const prec = stats.operator_precision != null ? `Operatör doğrulama oranı: %${(stats.operator_precision*100).toFixed(1)} · ` : '';
-    $('mlopsSummary').innerHTML = `${prec}Toplanan yanlış alarm geri bildirimi: <b>${stats.feedback_samples}</b> örnek (<code>data/feedback/false_positives/</code>).`;
-  }
-  if (cams) {
-    const running = cams.filter(c => c.running).length + (wcStream ? 1 : 0);
-    $('kpiCams').textContent = `${running}/${cams.length + 1}`;
-  }
-}
-
-// --- 2x2 Camera Wall ---
-function buildCameraWall(cams) {
-  const wall = $('camWall');
-  const ids = cams.map(c => c.id).join(',');
-  if (ids !== renderedCamIds) {
-    renderedCamIds = ids;
-    wall.innerHTML = cams.map(c => `
-      <div class="cam-tile" id="tile-${c.id}">
-        <div class="cam-head">
-          <div><b>${c.name}</b> <small>${c.location || ''}</small></div>
-          <small id="fps-${c.id}">0 FPS</small>
-        </div>
-        <div class="cam-view">
-          <img src="${c.stream_url}" alt="${c.name}" onclick="zoomStream('${c.stream_url}', '${c.name}')">
-          <div class="cam-overlay">
-            <span class="pill idle" id="pill-${c.id}">BAĞLANIYOR</span>
-            <span class="pill" id="prob-${c.id}">0.0%</span>
-          </div>
-        </div>
-        <div class="cam-bar"><div class="cam-bar-fill" id="bar-${c.id}"></div></div>
-        <div class="cam-foot">
-          <span id="meta-${c.id}">${c.source_type.toUpperCase()} · ${c.alert_count} alarm</span>
-          <div style="display:flex;gap:4px">
-            <button class="btn sm" onclick="toggleCam('${c.id}')">${c.running ? '⏸' : '▶'}</button>
-            <button class="btn sm" onclick="zoomStream('${c.stream_url}', '${c.name}')">⛶</button>
-            ${c.source_type !== 'sim' ? `<button class="btn sm danger" onclick="delCam('${c.id}')">✕</button>` : ''}
-          </div>
-        </div>
-      </div>
-    `).join('') + `
-      <div class="cam-tile" id="tile-webcam">
-        <div class="cam-head">
-          <div><b>CAM-04 · YEREL WEBCAM</b> <small>Tarayıcı 30 FPS</small></div>
-          <small id="wcFps">KAPALI</small>
-        </div>
-        <div class="cam-view">
-          <video id="wcVideo" autoplay playsinline muted></video>
-          <div class="cam-placeholder" id="wcEmpty">
-            <span>Yerel kameranızı 4. kanal olarak duvarınıza bağlayın</span>
-            <button class="btn primary sm" onclick="startWebcam()">● WEBCAM BAŞLAT</button>
-          </div>
-          <div class="cam-overlay">
-            <span class="pill idle" id="pill-webcam">KAPALI</span>
-            <span class="pill" id="prob-webcam" style="display:none">0.0%</span>
-          </div>
-        </div>
-        <div class="cam-bar"><div class="cam-bar-fill" id="bar-webcam"></div></div>
-        <div class="cam-foot">
-          <span>CANLI WEBCAM</span>
-          <div style="display:flex;gap:4px">
-            <button class="btn sm ok" onclick="startWebcam()">▶ Aç</button>
-            <button class="btn sm danger" onclick="stopWebcam()">■ Durdur</button>
-          </div>
-        </div>
-      </div>
-    `;
-  }
-
-  // Canlı telemetriyi MJPEG img'leri yenilemeden güncelle
-  cams.forEach(c => {
-    const tile = $('tile-' + c.id);
-    if (!tile) return;
-    const isT = c.verdict === 'THREAT';
-    const isC = c.verdict === 'CLEAR';
-    tile.className = 'cam-tile' + (isT ? ' threat' : isC ? ' clear' : '');
-    const pill = $('pill-' + c.id);
-    pill.className = 'pill ' + (isT ? 'threat' : isC ? 'clear' : 'idle');
-    pill.textContent = isT ? '⚠ THREAT' : isC ? '● CLEAR' : c.verdict;
-    $('prob-' + c.id).textContent = `${(c.prob * 100).toFixed(1)}%`;
-    $('fps-' + c.id).textContent = `${c.fps.toFixed(0)} FPS`;
-    const bar = $('bar-' + c.id);
-    bar.style.width = `${(c.prob * 100).toFixed(1)}%`;
-    bar.className = 'cam-bar-fill' + (isT ? ' hot' : '');
-    $('meta-' + c.id).textContent = `${c.source_type.toUpperCase()} · ${c.alert_count} alarm${c.last_alert_at ? ' · son ' + c.last_alert_at : ''}`;
+  const m = info.active_model && info.metrics[info.active_model];
+  const acc = m ? ` · %${(m.accuracy * 100).toFixed(1)}` : '';
+  $('modelChip').textContent = `${info.active_model || 'yok'} · ${info.device}${acc}`;
+  const sb = $('vSamples');
+  (info.samples || []).forEach(s => {
+    const btn = document.createElement('button');
+    btn.className = 'btn sm';
+    btn.style.flex = '1';
+    btn.textContent = '▶ ' + s.label;
+    btn.onclick = () => analyzeVideo({ sample_id: s.id });
+    sb.appendChild(btn);
   });
+  loadEvents();
+  drawChart($('liveChart'), [], Number($('thrRange').value));
+  drawChart($('vChart'), [], Number($('thrRange').value));
 }
 
-async function pollSOC() {
-  try {
-    const data = await (await fetch('/api/cameras')).json();
-    buildCameraWall(data.cameras || []);
-    updateKPIs(data.stats, data.cameras || []);
-  } catch (_) {}
+$('thrRange').oninput = () => {
+  const v = Number($('thrRange').value);
+  $('thrLbl').textContent = v.toFixed(2);
+  $('statusThrMark').style.left = (v * 100) + '%';
+  drawChart($('liveChart'), liveHist, v);
+  if (vData) drawVideoChart();
+};
+
+// --- Stop any active live source ---
+async function stopLive() {
+  if (liveTimer) { clearInterval(liveTimer); liveTimer = null; }
+  if (mediaStream) { mediaStream.getTracks().forEach(t => t.stop()); mediaStream = null; }
+  if (ipCamId) {
+    await fetch('/api/cameras/' + ipCamId, { method: 'DELETE' }).catch(() => {});
+    ipCamId = null;
+  }
+  liveMode = null;
+  liveHist = [];
+  $('liveVideo').srcObject = null;
+  $('liveVideo').classList.remove('show');
+  $('liveImg').src = '';
+  $('liveImg').classList.remove('show');
+  $('liveEmpty').style.display = 'flex';
+  $('liveHud').classList.remove('show');
+  $('stopLiveBtn').style.display = 'none';
+  $('liveSourceTitle').textContent = 'CANLI KAYNAK';
+  $('liveStage').className = 'stage';
+  $('statusBox').className = 'status-box';
+  $('statusBig').textContent = 'BAĞLANTI YOK';
+  $('statusBar').style.width = '0%';
+  $('statusPct').textContent = 'Olasılık: -';
+  $('statusLat').textContent = '';
+  drawChart($('liveChart'), [], Number($('thrRange').value));
 }
+$('stopLiveBtn').onclick = stopLive;
 
-window.toggleCam = async id => {
-  await fetch(`/api/cameras/${id}/toggle`, { method: 'POST' });
-  renderedCamIds = '';
-  pollSOC();
-};
-window.delCam = async id => {
-  await fetch(`/api/cameras/${id}`, { method: 'DELETE' });
-  renderedCamIds = '';
-  pollSOC();
-};
-window.zoomStream = (url, title) => {
-  $('mediaModalTitle').textContent = title;
-  $('mediaModalBody').innerHTML = `<img src="${url}">`;
-  $('mediaModal').classList.add('open');
-};
-
-// --- Webcam 4th channel ---
-window.startWebcam = async () => {
-  if (wcStream) return;
+// --- 1) Webcam ---
+$('btnWebcam').onclick = async () => {
+  await stopLive();
   try {
-    wcStream = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 640 }, height: { ideal: 480 } }, audio: false });
-    $('wcVideo').srcObject = wcStream;
-    $('wcEmpty').style.display = 'none';
-    $('wcFps').textContent = '30 FPS';
-    $('pill-webcam').textContent = 'HAZIRLANIYOR';
-    $('prob-webcam').style.display = 'inline-block';
-    wcTimer = setInterval(sendWcFrame, 260);
+    mediaStream = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 640 }, height: { ideal: 480 } }, audio: false });
+    startBrowserStream('webcam', 'Yerel Kamera');
   } catch (e) {
     alert('Kamera açılamadı: ' + e.message);
   }
 };
-window.stopWebcam = () => {
-  if (wcTimer) { clearInterval(wcTimer); wcTimer = null; }
-  if (wcStream) { wcStream.getTracks().forEach(t => t.stop()); wcStream = null; }
-  if ($('wcVideo')) $('wcVideo').srcObject = null;
-  if ($('wcEmpty')) $('wcEmpty').style.display = 'flex';
-  if ($('wcFps')) $('wcFps').textContent = 'KAPALI';
-  if ($('tile-webcam')) $('tile-webcam').className = 'cam-tile';
-  if ($('pill-webcam')) { $('pill-webcam').className = 'pill idle'; $('pill-webcam').textContent = 'KAPALI'; }
-};
-async function sendWcFrame() {
-  if (wcInFlight || !wcStream) return;
-  const v = $('wcVideo');
-  if (!v || !v.videoWidth) return;
-  wcInFlight = true;
+
+// --- 2) Screen / Public MOBESE Tab ---
+$('btnScreen').onclick = async () => {
+  await stopLive();
   try {
-    const c = $('wcCanvas');
+    mediaStream = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: { ideal: 15 } }, audio: false });
+    mediaStream.getVideoTracks()[0].onended = stopLive;
+    startBrowserStream('screen', 'Canlı MOBESE / Sekme');
+  } catch (e) {
+    if (e.name !== 'NotAllowedError') alert('Ekran yakalama başlatılamadı: ' + e.message);
+  }
+};
+
+function startBrowserStream(mode, label) {
+  liveMode = mode;
+  sourceLabel = label;
+  sessionId = 's_' + Math.random().toString(36).slice(2, 9);
+  const v = $('liveVideo');
+  v.srcObject = mediaStream;
+  v.classList.add('show');
+  $('liveEmpty').style.display = 'none';
+  $('liveHud').classList.add('show');
+  $('stopLiveBtn').style.display = 'inline-flex';
+  $('liveSourceTitle').textContent = label.toUpperCase() + ' · CANLI';
+  $('statusBig').textContent = 'HAZIRLANIYOR...';
+  liveTimer = setInterval(pushFrame, 260);
+}
+
+async function pushFrame() {
+  if (inFlight || !mediaStream) return;
+  const v = $('liveVideo');
+  if (!v.videoWidth) return;
+  inFlight = true;
+  const t0 = performance.now();
+  try {
+    const c = $('cap');
     c.getContext('2d').drawImage(v, 0, 0, c.width, c.height);
     const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.8));
     const qs = new URLSearchParams({
-      session_id: 'soc_wc',
-      model: $('cfgModel').value,
-      threshold: $('cfgThr').value,
-      smooth: $('cfgSmooth').value,
+      session_id: sessionId,
+      source_label: sourceLabel,
+      threshold: $('thrRange').value,
+      smooth: '3',
     });
     const d = await (await fetch('/api/live/frame?' + qs, { method: 'POST', body: blob })).json();
-    if (!d.ready) { $('pill-webcam').textContent = `ISINMA ${d.buffer}/${d.min_frames}`; return; }
-    const isT = d.verdict === 'THREAT';
-    $('tile-webcam').className = 'cam-tile ' + (isT ? 'threat' : 'clear');
-    $('pill-webcam').className = 'pill ' + (isT ? 'threat' : 'clear');
-    $('pill-webcam').textContent = isT ? '⚠ THREAT' : '● CLEAR';
-    $('prob-webcam').textContent = `${(d.prob * 100).toFixed(1)}%`;
-    $('bar-webcam').style.width = `${(d.prob * 100).toFixed(1)}%`;
-    $('bar-webcam').className = 'cam-bar-fill' + (isT ? ' hot' : '');
-    if (d.event) { beep(); loadEvents(); }
+    $('statusLat').textContent = `${Math.round(performance.now() - t0)} ms`;
+    if (!d.ready) {
+      $('livePill').className = 'pill wait';
+      $('livePill').textContent = `HAZIRLANIYOR ${d.buffer}/${d.min_frames}`;
+      return;
+    }
+    updateLiveUI(d.prob, d.verdict === 'THREAT');
+    if (d.event) loadEvents();
   } catch (_) {
-  } finally { wcInFlight = false; }
+  } finally { inFlight = false; }
 }
 
-// --- Events & Triage ---
-function eventCardHTML(ev) {
-  const stLabel = { OPEN: 'AÇIK', CONFIRMED: 'ONAYLI', FALSE_ALARM: 'YANLIŞ ALARM', RESOLVED: 'ÇÖZÜLDÜ' }[ev.status] || ev.status;
-  return `
-    <div class="ev-card ${ev.status}">
-      <div class="ev-top">
-        ${ev.thumb_url ? `<img src="${ev.thumb_url}" onclick="playClip('${ev.clip_url || ''}', '${ev.camera_name} · ${ev.created_at}')">` : ''}
-        <div class="ev-info">
-          <b>${ev.camera_name}</b>
-          <div class="ev-meta">
-            <span>${ev.created_at.split(' ')[1] || ev.created_at} · ${ev.time_range || ''}</span>
-            <span style="color:var(--red);font-weight:700">%${(ev.prob * 100).toFixed(1)}</span>
-          </div>
-          <div class="ev-meta">
-            <span class="st-tag st-${ev.status}">${stLabel}</span>
-            <span>${ev.model}</span>
-          </div>
-        </div>
-      </div>
-      <div class="ev-actions">
-        ${ev.clip_url ? `<button class="btn sm" onclick="playClip('${ev.clip_url}', '${ev.camera_name}')">▶ Kanıt</button>` : ''}
-        ${ev.status === 'OPEN' ? `<button class="btn sm ok" onclick="triage('${ev.id}','CONFIRMED')">✓ Onayla</button>` : ''}
-        ${ev.status !== 'FALSE_ALARM' ? `<button class="btn sm danger" onclick="triage('${ev.id}','FALSE_ALARM')">✕ Yanlış Alarm</button>` : ''}
-        ${ev.status === 'CONFIRMED' ? `<button class="btn sm ok" onclick="triage('${ev.id}','RESOLVED')">✓ Çözüldü</button>` : ''}
-        ${ev.clip_url ? `<a class="btn sm" href="${ev.clip_url}?download=1" download>⬇</a>` : ''}
-      </div>
-    </div>
-  `;
-}
+// --- 3) IP / RTSP / Phone Camera ---
+$('btnIpToggle').onclick = () => $('ipForm').classList.toggle('open');
+$('btnIpConnect').onclick = async () => {
+  const url = $('ipUrlInput').value.trim();
+  if (!url) return;
+  await stopLive();
+  $('ipForm').classList.remove('open');
+  const cam = await (await fetch('/api/cameras', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name: 'IP Kamera', source: url }),
+  })).json();
+  ipCamId = cam.id;
+  liveMode = 'ip';
+  $('liveImg').src = cam.stream_url;
+  $('liveImg').classList.add('show');
+  $('liveEmpty').style.display = 'none';
+  $('liveHud').classList.add('show');
+  $('stopLiveBtn').style.display = 'inline-flex';
+  $('liveSourceTitle').textContent = 'IP KAMERA · CANLI';
+  liveTimer = setInterval(pollIpCam, 600);
+};
 
-async function loadEvents() {
+async function pollIpCam() {
+  if (!ipCamId) return;
   try {
-    const r = await (await fetch(`/api/events?status=${alarmFilter}&limit=60`)).json();
-    updateKPIs(r.stats);
-    const list = r.events || [];
-    // Sağdaki canlı kuyruk (en son 12 olay)
-    const rAll = alarmFilter === 'ALL' ? list : (await (await fetch('/api/events?status=ALL&limit=15')).json()).events;
-    $('triageList').innerHTML = rAll.length
-      ? rAll.slice(0, 15).map(eventCardHTML).join('')
-      : '<div class="empty">Henüz alarm yok. Kameralar izleniyor...</div>';
-    $('alarmGrid').innerHTML = list.length
-      ? list.map(eventCardHTML).join('')
-      : '<div class="empty">Bu filtrede olay bulunamadı.</div>';
+    const d = await (await fetch('/api/cameras')).json();
+    const cam = (d.cameras || []).find(c => c.id === ipCamId);
+    if (!cam) return;
+    if (cam.error) { $('statusBig').textContent = cam.error; return; }
+    if (cam.verdict === 'IDLE') return;
+    updateLiveUI(cam.prob, cam.verdict === 'THREAT');
+    loadEvents();
   } catch (_) {}
 }
 
-window.triage = async (id, status) => {
-  await fetch(`/api/events/${id}`, {
-    method: 'PATCH', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ status }),
+function updateLiveUI(prob, isThreat) {
+  liveHist.push(prob);
+  if (liveHist.length > 75) liveHist.shift();
+  const pct = (prob * 100).toFixed(1) + '%';
+  $('liveStage').className = 'stage ' + (isThreat ? 'alarm' : 'safe');
+  $('livePill').className = 'pill ' + (isThreat ? 'alarm' : 'safe');
+  $('livePill').textContent = isThreat ? '⚠ ŞİDDET ALGILANDI' : '● NORMAL';
+  $('liveProbPill').textContent = pct;
+
+  $('statusBox').className = 'status-box ' + (isThreat ? 'alarm' : 'safe');
+  $('statusBig').textContent = isThreat ? 'ŞİDDET ALGILANDI' : 'NORMAL';
+  $('statusBar').style.width = pct;
+  $('statusBar').className = 'bar-fill' + (isThreat ? ' hot' : '');
+  $('statusPct').textContent = 'Olasılık: ' + pct;
+  if (isThreat) beep();
+  drawChart($('liveChart'), liveHist, Number($('thrRange').value));
+}
+
+function drawChart(cv, vals, thr) {
+  const ctx = cv.getContext('2d'), W = cv.width, H = cv.height;
+  ctx.clearRect(0, 0, W, H);
+  ctx.fillStyle = '#070c10'; ctx.fillRect(0, 0, W, H);
+  const yThr = H - thr * (H - 14) - 7;
+  ctx.strokeStyle = 'rgba(255,59,48,.65)'; ctx.setLineDash([6, 5]);
+  ctx.beginPath(); ctx.moveTo(0, yThr); ctx.lineTo(W, yThr); ctx.stroke();
+  ctx.setLineDash([]);
+  if (vals.length < 2) return;
+  const maxN = 75;
+  ctx.beginPath();
+  vals.forEach((p, i) => {
+    const x = W - (vals.length - 1 - i) * (W / (maxN - 1));
+    const y = H - p * (H - 14) - 7;
+    i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
   });
+  ctx.strokeStyle = '#f5c542'; ctx.lineWidth = 2.2; ctx.stroke();
+}
+
+// --- Events ---
+async function loadEvents() {
+  try {
+    const r = await (await fetch('/api/events?limit=30')).json();
+    const list = r.events || [];
+    $('evCount').textContent = list.length;
+    if (!list.length) {
+      $('evList').innerHTML = '<div class="empty-ev">Henüz kayıtlı olay yok. Canlı yayında şiddet algılandığında o anın 5 sn\'lik klibi otomatik buraya kaydedilir.</div>';
+      return;
+    }
+    $('evList').innerHTML = list.map(ev => `
+      <div class="ev">
+        ${ev.thumb_url ? `<img src="${ev.thumb_url}" onclick="openClip('${ev.clip_url || ''}', '${ev.camera_name}')">` : ''}
+        <div class="ev-body">
+          <b>${ev.camera_name}</b>
+          <small>${(ev.created_at.split(' ')[1] || ev.created_at)} · %${(ev.prob * 100).toFixed(1)}</small>
+        </div>
+        ${ev.clip_url ? `<button class="btn sm" onclick="openClip('${ev.clip_url}','${ev.camera_name}')">▶</button>` : ''}
+        ${ev.clip_url ? `<a class="btn sm" href="${ev.clip_url}?download=1" download>⬇</a>` : ''}
+      </div>
+    `).join('');
+  } catch (_) {}
+}
+
+$('clearEvBtn').onclick = async () => {
+  await fetch('/api/events', { method: 'DELETE' });
   loadEvents();
 };
 
-window.playClip = (url, title) => {
+window.openClip = (url, title) => {
   if (!url) return;
-  $('mediaModalTitle').textContent = title || 'KANIT KLİBİ';
-  $('mediaModalBody').innerHTML = `<video src="${url}" controls autoplay playsinline></video>`;
-  $('mediaModal').classList.add('open');
+  $('modalTitle').textContent = title || 'Olay Klibi';
+  $('modalVideo').src = url;
+  $('clipModal').classList.add('open');
 };
+$('closeModal').onclick = () => { $('modalVideo').pause(); $('modalVideo').src = ''; $('clipModal').classList.remove('open'); };
 
-document.querySelectorAll('[data-filter]').forEach(b => {
-  b.onclick = () => {
-    document.querySelectorAll('[data-filter]').forEach(x => x.classList.remove('primary'));
-    b.classList.add('primary');
-    alarmFilter = b.dataset.filter;
-    loadEvents();
-  };
-});
-$('refreshTriageBtn').onclick = loadEvents;
+// --- Video File Tab ---
+$('vDrop').onclick = () => $('vFile').click();
+$('vFile').onchange = e => { if (e.target.files[0]) analyzeVideo({ file: e.target.files[0] }); };
 
-// --- Add Camera Modal ---
-$('openAddCamBtn').onclick = () => $('addCamModal').classList.add('open');
-$('closeAddCam').onclick = () => $('addCamModal').classList.remove('open');
-$('confirmAddCam').onclick = async () => {
-  const name = $('newCamName').value.trim();
-  const source = $('newCamSrc').value.trim();
-  const location = $('newCamLoc').value.trim();
-  if (!source) { alert('RTSP URL veya video yolu girin.'); return; }
-  await fetch('/api/cameras', {
-    method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ name: name || 'IP KAMERA', source, location }),
-  });
-  $('addCamModal').classList.remove('open');
-  $('newCamName').value = ''; $('newCamSrc').value = ''; $('newCamLoc').value = '';
-  renderedCamIds = '';
-  pollSOC();
-};
-
-$('closeMediaModal').onclick = () => {
-  $('mediaModalBody').innerHTML = '';
-  $('mediaModal').classList.remove('open');
-};
-$('mediaModal').onclick = e => { if (e.target === $('mediaModal')) $('closeMediaModal').click(); };
-
-// --- Forensic Batch Scanner ---
-$('batchDrop').onclick = () => $('batchInput').click();
-$('batchInput').onchange = e => { if (e.target.files.length) runBatch(e.target.files, false); };
-$('demoBatchBtn').onclick = () => runBatch(null, true);
-
-async function runBatch(files, useDemo) {
-  $('batchStatus').textContent = 'Taranıyor (GPU)...';
-  $('demoBatchBtn').disabled = true;
+async function analyzeVideo(src) {
+  $('vBig').textContent = 'TARANIYOR...';
   const fd = new FormData();
-  if (useDemo) fd.append('use_demo_archive', 'true');
-  else for (const f of files) fd.append('files', f);
-  fd.append('threshold', $('cfgThr').value);
-  fd.append('model', $('cfgModel').value);
-  try {
-    const data = await (await fetch('/api/forensic/batch', { method: 'POST', body: fd })).json();
-    $('batchStatus').textContent = `Tamamlandı: ${data.scanned} kayıt ${data.elapsed_sec} sn'de tarandı · ${data.threats_found} tehdit bulundu.`;
-    $('batchSummary').textContent = `${data.threats_found} / ${data.scanned} kayıtta tehdit`;
-    $('batchResultCard').style.display = 'block';
-    $('batchTbody').innerHTML = (data.results || []).map(r => {
-      const isT = r.verdict === 'THREAT';
-      const segTxt = (r.segments || []).map(s => `${s.start.toFixed(1)}s–${s.end.toFixed(1)}s`).join(', ') || '-';
-      const clipBtn = r.segments && r.segments[0] && r.segments[0].clip_url
-        ? `<button class="btn sm" onclick="playClip('${r.segments[0].clip_url}','${r.source}')">▶ Kanıt</button>` : '-';
-      return `<tr>
-        <td><b>${r.source}</b></td>
-        <td>${(r.duration || 0).toFixed(1)}s</td>
-        <td><span class="st-tag ${isT ? 'st-OPEN' : 'st-RESOLVED'}">${r.verdict}</span></td>
-        <td style="color:${isT ? 'var(--red)' : 'var(--green)'}">%${((r.max_prob || 0) * 100).toFixed(1)}</td>
-        <td>${segTxt}</td>
-        <td>${clipBtn}</td>
-      </tr>`;
-    }).join('');
-    loadEvents();
-  } catch (e) {
-    $('batchStatus').textContent = 'Hata: ' + e.message;
-  } finally {
-    $('demoBatchBtn').disabled = false;
-  }
+  if (src.file) fd.append('file', src.file);
+  else fd.append('sample_id', src.sample_id);
+  fd.append('threshold', $('thrRange').value);
+  fd.append('save_clips', 'false');
+  const d = await (await fetch('/api/analyze', { method: 'POST', body: fd })).json();
+  vData = d;
+  const vp = $('vPlayer');
+  vp.src = d.video_url; vp.classList.add('show'); vp.load();
+  $('vEmpty').style.display = 'none';
+  $('vHud').classList.add('show');
+  const isT = d.verdict === 'THREAT';
+  $('vBox').className = 'status-box ' + (isT ? 'alarm' : 'safe');
+  $('vBig').textContent = isT ? 'ŞİDDET VAR' : 'NORMAL';
+  $('vBar').style.width = (d.max_prob * 100).toFixed(1) + '%';
+  $('vBar').className = 'bar-fill' + (isT ? ' hot' : '');
+  $('vSub').textContent = `Tepe: %${(d.max_prob * 100).toFixed(1)}`;
+  $('vDur').textContent = `${d.duration.toFixed(1)} sn`;
+  drawVideoChart();
+  syncVideo();
 }
 
-// --- Settings & Webhook ---
-function applyConfigToForm(c) {
-  if (!c) return;
-  $('cfgThr').value = c.threshold; $('cfgThrVal').textContent = Number(c.threshold).toFixed(2);
-  $('cfgSmooth').value = c.smooth; $('cfgSmoothVal').textContent = c.smooth;
-  $('cfgCool').value = c.cooldown; $('cfgCoolVal').textContent = c.cooldown;
-  $('cfgModel').value = c.model || 'auto';
-  $('cfgWebhook').value = c.webhook_url || '';
+function probAt(t) {
+  if (!vData || !vData.windows.length) return 0;
+  for (const w of vData.windows) if (t >= w.t_start && t <= w.t_end) return w.prob;
+  return vData.windows[0].prob;
 }
-$('cfgThr').oninput = () => $('cfgThrVal').textContent = Number($('cfgThr').value).toFixed(2);
-$('cfgSmooth').oninput = () => $('cfgSmoothVal').textContent = $('cfgSmooth').value;
-$('cfgCool').oninput = () => $('cfgCoolVal').textContent = $('cfgCool').value;
 
-async function saveConfig() {
-  const res = await fetch('/api/config', {
-    method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      threshold: Number($('cfgThr').value),
-      smooth: Number($('cfgSmooth').value),
-      cooldown: Number($('cfgCool').value),
-      model: $('cfgModel').value,
-      webhook_url: $('cfgWebhook').value.trim(),
-    }),
+function syncVideo() {
+  if (!vData) return;
+  const vp = $('vPlayer'), t = vp.currentTime || 0, p = probAt(t), thr = Number($('thrRange').value);
+  const hot = p >= thr;
+  $('vTime').textContent = `${t.toFixed(1)}s / ${vData.duration.toFixed(1)}s`;
+  $('vStage').className = 'stage ' + (hot ? 'alarm' : 'safe');
+  $('vPill').className = 'pill ' + (hot ? 'alarm' : 'safe');
+  $('vPill').textContent = hot ? '⚠ ŞİDDET' : '● NORMAL';
+  $('vProbPill').textContent = (p * 100).toFixed(1) + '%';
+  drawVideoChart();
+}
+$('vPlayer').addEventListener('timeupdate', syncVideo);
+
+function drawVideoChart() {
+  if (!vData) return;
+  const cv = $('vChart'), ctx = cv.getContext('2d'), W = cv.width, H = cv.height;
+  const thr = Number($('thrRange').value), dur = Math.max(vData.duration, 0.1);
+  ctx.clearRect(0, 0, W, H);
+  ctx.fillStyle = '#070c10'; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = 'rgba(255,59,48,.22)';
+  vData.windows.forEach(w => { if (w.prob >= thr) ctx.fillRect((w.t_start/dur)*W, 0, ((w.t_end-w.t_start)/dur)*W, H); });
+  const yThr = H - thr * (H - 14) - 7;
+  ctx.strokeStyle = 'rgba(255,59,48,.7)'; ctx.setLineDash([6, 5]);
+  ctx.beginPath(); ctx.moveTo(0, yThr); ctx.lineTo(W, yThr); ctx.stroke(); ctx.setLineDash([]);
+  ctx.beginPath();
+  vData.windows.forEach((w, i) => {
+    const x = (w.t_mid / dur) * W, y = H - w.prob * (H - 14) - 7;
+    i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
   });
-  return res.json();
+  ctx.strokeStyle = '#f5c542'; ctx.lineWidth = 2.2; ctx.stroke();
+  const px = (($('vPlayer').currentTime || 0) / dur) * W;
+  ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(px, 0); ctx.lineTo(px, H); ctx.stroke();
 }
-$('saveCfgBtn').onclick = async () => {
-  await saveConfig();
-  $('cfgSavedMsg').textContent = '✓ Kaydedildi';
-  setTimeout(() => $('cfgSavedMsg').textContent = '', 2000);
-};
-$('saveWhBtn').onclick = async () => {
-  await saveConfig();
-  $('whMsg').textContent = '✓ Webhook URL kaydedildi.';
-};
-$('testWhBtn').onclick = async () => {
-  await saveConfig();
-  $('whMsg').textContent = 'Gönderiliyor...';
-  const r = await fetch('/api/webhook/test', { method: 'POST' });
-  const d = await r.json();
-  $('whMsg').textContent = r.ok ? `✓ Test bildirimi gönderildi (HTTP ${d.status_code})` : `✕ ${d.detail}`;
+$('vChartWrap').onclick = e => {
+  if (!vData) return;
+  const r = $('vChart').getBoundingClientRect();
+  $('vPlayer').currentTime = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * vData.duration;
+  $('vPlayer').play().catch(() => {});
 };
 
-boot();
+init();
 </script>
 </body>
 </html>

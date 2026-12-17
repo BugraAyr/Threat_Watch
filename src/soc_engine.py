@@ -168,6 +168,15 @@ class EventStore:
             c.execute("DELETE FROM events WHERE id = ?", (ev_id,))
         return True
 
+    def clear_all(self):
+        for ev in self.list_events(limit=1000):
+            for key in ("thumb_file", "clip_file"):
+                if ev.get(key):
+                    (INCIDENTS_DIR / ev[key]).unlink(missing_ok=True)
+        with self._lock, self._conn() as c:
+            c.execute("DELETE FROM events")
+        return True
+
     def stats(self):
         with self._lock, self._conn() as c:
             rows = c.execute("SELECT status, COUNT(*) as n FROM events GROUP BY status").fetchall()
@@ -399,7 +408,7 @@ class CameraWorker:
 
 # ----------------------------------------------------------------------------- SOC Manager
 class SOCManager:
-    def __init__(self, results_dir=None, db_path: Path = SOC_DB, auto_start_demo: bool = True):
+    def __init__(self, results_dir=None, db_path: Path = SOC_DB, auto_start_demo: bool = False):
         self.results_dir = results_dir
         self.store = EventStore(db_path)
         self.threshold = float(self.store.get_setting("threshold", str(THRESHOLD)))

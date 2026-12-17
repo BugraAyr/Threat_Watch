@@ -24,7 +24,7 @@ Detaylı sonuçlar ve hata analizi için: [RAPOR.md](RAPOR.md).
 5. `python src/evaluate.py --model baseline` ve `--model gru` -> `results/metrics.json`, `results/<model>/{confusion_matrix,roc}.png`
 6. `python scripts/plot_curves.py` -> `results/curves.png`
 7. `python scripts/error_analysis.py` -> `results/{error_analysis.json, model_comparison.png, error_samples.png}`
-8. `python src/web_app.py [--host 127.0.0.1 --port 7865]` -> **THREAT WATCH SOC (AI Güvenlik Operasyon Merkezi)**: 2×2 çoklu kamera duvarı (RTSP/IP kamera + simüle CCTV MJPEG + 30 FPS yerel webcam), SQLite alarm triyajı (`Onayla` / `Yanlış Alarm` MLOps geri bildirim), toplu NVR adli tarayıcı ve Webhook (Discord/Slack) bildirimleri
+8. `python src/web_app.py [--host 127.0.0.1 --port 7865]` -> **THREAT WATCH Canlı Web Uygulaması**: Kendi kameranı (Webcam), tarayıcıda açık herhangi bir **canlı MOBESE / şehir kamerası sekmesini** (`getDisplayMedia`), yerel **IP/telefon kamerasını** (`rtsp://` / `http://`) veya bilgisayardaki video dosyalarını gerçek zamanlı izler; şiddet algılandığında 5 sn'lik `.mp4` klibini otomatik kaydeder.
 9. `python -m pytest tests -q`
 
 Not: Arayüz teması özgündür; herhangi bir yapımın logosu, adı ya da görseli kullanılmaz.

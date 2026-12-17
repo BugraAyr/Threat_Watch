@@ -85,20 +85,16 @@ Test kümesindeki 300 video üzerinde yapılan hata analizi ([results/error_anal
 
 ---
 
-## 7. AI Güvenlik Operasyon Merkezi (SOC / AI-VMS)
-Gerçek dünya VMS/NVR literatürü (Frigate NVR, Scylla AI, Verkada Command ve çoklu kamera RTSP/SOC mimarileri) doğrultusunda tekil video yükleme yaklaşımı yerine **istisna odaklı çoklu kamera komuta merkezi** (`src/soc_engine.py`, `src/web_app.py`, `src/static/index.html`) geliştirilmiştir:
-- **KOMUTA MERKEZİ (2×2 Çoklu Kamera Duvarı):** Bağımsız arka plan iş parçacıklarında çalışan 3 canlı MJPEG CCTV kanalı + 4. slot olarak tarayıcıdan tek tıkla bağlanan 30 FPS yerel webcam ve `+ RTSP / IP Kamera Ekle` desteği (`rtsp://...`). Şiddet tespit edildiğinde ilgili kamera kırmızı yanıp söner, kanıt karesi ve `.mp4` klibi kaydedilir.
-- **ALARM MERKEZİ & TRİYAJ (SQLite + Human-in-the-Loop MLOps):** Tüm alarmlar kalıcı `data/soc_events.db` veritabanına `OPEN` statüsüyle kaydedilir. Operatör tek tıkla **`✓ Onayla`** (`CONFIRMED`), **`✕ Yanlış Alarm`** (`FALSE_ALARM` → kanıt klibini ve metaverisini `data/feedback/false_positives/` klasörüne kopyalar) veya **`✓ Çözüldü`** (`RESOLVED`) işaretleyebilir; olayları CSV/JSON olarak dışa aktarabilir.
-- **ADLİ TARAMA (Toplu NVR Arşiv Tarayıcı):** Çoklu video/NVR kayıtlarını tek seferde GPU üzerinde tarayıp (6 klip ~8.8 sn) sadece şiddet içeren kayıtları ve saniye aralıklarını çıkarır.
-- **ENTEGRASYON & AYARLAR:** Global alarm eşiği, yumuşatma, cooldown, model seçimi (`gru`/`baseline`) ve **Webhook (Discord/Slack/HTTP JSON)** anlık alarm bildirimi.
+## 7. Canlı Web Uygulaması (Kamera · Public MOBESE · IP Kamera)
+`src/web_app.py` ve `src/static/index.html`, eğitilmiş `MobileNetV3 + BiGRU` modelini sahte demo döngüsü veya karmaşa olmadan doğrudan gerçek canlı kaynaklarda çalıştırır:
+- **📷 Kendi Kameranı Bağla (Webcam):** Tarayıcı kamerasını 30 FPS akıcı açar; arka planda GPU çıkarımı yapar.
+- **🖥 Canlı MOBESE / Sekme İzle (`getDisplayMedia`):** İBB İstanbul'u Seyret, YouTube canlı şehir kameraları veya herhangi bir canlı yayın sekmesini doğrudan tarayıcıdan yakalayıp gerçek zamanlı analiz eder (HLS/TLS/token kısıtlarına takılmaz).
+- **📡 IP Kamera / Telefon (`rtsp://` / `http://`):** Yerel ağdaki IP kameralarını veya telefon IP Webcam yayınlarını doğrudan bağlar.
+- **Otomatik Olay Kaydı & Video Dosyası Tarama:** Yalnızca gerçek eşik aşımında son 5 sn'lik `.mp4` klibi kaydedilir; ikinci sekmede bilgisayardaki video dosyaları tıklanabilir zaman çizelgesiyle incelenebilir.
 
-| Komuta Merkezi (2×2 Canlı Duvar) | Alarm Merkezi (SQLite Triyaj) |
+| Canlı İzleme (Ana Ekran) | Video Dosyası Tarama |
 | :---: | :---: |
-| ![SOC Wall](results/screens/01_soc_wall.png) | ![Alarm Triage](results/screens/02_alarm_triage.png) |
-
-| Toplu Adli Tarama (NVR Arşiv) | Entegrasyon & Webhook Ayarları |
-| :---: | :---: |
-| ![Forensic Batch](results/screens/03_forensic_batch.png) | ![Settings Webhook](results/screens/04_settings_webhook.png) |
+| ![Canlı İzle](results/screens/01_live_home.png) | ![Video Tara](results/screens/02_video_scan.png) |
 
 ---
 
