@@ -109,3 +109,42 @@ def test_find_videos_mp4_and_avi_case_insensitive(tmp_path, monkeypatch):
     assert [(p.name, l) for p, l in got] == [("b.AVI", "NonViolence"), ("a.mp4", "Violence")] or \
         sorted((p.name, l) for p, l in got) == [("a.mp4", "Violence"), ("b.AVI", "NonViolence")]
     assert len(got) == 2
+
+
+def test_evaluate_smoke(tmp_path):
+    import evaluate
+    fake_cache(tmp_path / "cache", 6)
+    sp = splits.make_splits(splits.list_cache(tmp_path / "cache"))
+    splits.save_splits(sp, tmp_path / "s.json")
+    od = tmp_path / "res" / "baseline"
+    od.mkdir(parents=True)
+    torch.save({"model": build("baseline", pretrained=False).state_dict()}, od / "best.pt")
+    res = evaluate.evaluate("baseline", cache=tmp_path / "cache", split_file=tmp_path / "s.json",
+                            out_dir=od, results_dir=tmp_path / "res")
+    assert res["n_test"] == len(sp["test"])
+    assert 0.0 <= res["accuracy"] <= 1.0
+    assert (od / "confusion_matrix.png").exists()
+    assert (od / "roc.png").exists()
+    saved = json.loads((tmp_path / "res" / "metrics.json").read_text())
+    assert "baseline" in saved and saved["baseline"]["n_test"] == res["n_test"]
+
+
+def test_app_threshold_and_standby(tmp_path):
+    assert "STANDBY" in app.hud_html()
+    html, fig, rows = app.run(None)
+    assert "Video yüklenmedi" in html and fig is None and rows == []
+    d = tmp_path / "gru"; d.mkdir()
+    torch.save({"model": build("gru", pretrained=False).state_dict()}, d / "best.pt")
+    app._cache.clear()
+    frames = np.random.randint(0, 255, (N_FRAMES, CACHE_SIZE, CACHE_SIZE, 3), dtype=np.uint8)
+    def reader(path, n=N_FRAMES, start=0, end=None):
+        return frames[:n] if n != N_FRAMES else frames, dict(frames=32, fps=8.0)
+    r_lo = app.analyze("x.mp4", results_dir=tmp_path, reader=reader, threshold=0.0, model_name="gru")
+    r_hi = app.analyze("x.mp4", results_dir=tmp_path, reader=reader, threshold=1.01, model_name="gru")
+    assert r_lo["verdict"] == "THREAT" and r_hi["verdict"] == "CLEAR" and r_lo["model"] == "gru"
+
+
+def test_app_build_ui_if_gradio():
+    gr = pytest.importorskip("gradio")
+    demo = app.build_ui()
+    assert isinstance(demo, gr.Blocks)

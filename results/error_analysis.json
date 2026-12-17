@@ -1,0 +1,219 @@
+{
+  "n_test": 300,
+  "baseline_error_count": 12,
+  "gru_error_count": 7,
+  "fixed_by_gru": [
+    "NonViolence/NV_138.npy",
+    "NonViolence/NV_354.npy",
+    "NonViolence/NV_365.npy",
+    "NonViolence/NV_976.npy",
+    "Violence/V_709.npy",
+    "Violence/V_718.npy",
+    "Violence/V_738.npy"
+  ],
+  "regressed_by_gru": [
+    "NonViolence/NV_226.npy",
+    "NonViolence/NV_559.npy"
+  ],
+  "common_errors": [
+    "NonViolence/NV_14.npy",
+    "NonViolence/NV_590.npy",
+    "Violence/V_7.npy",
+    "Violence/V_743.npy",
+    "Violence/V_8.npy"
+  ],
+  "baseline_errors": [
+    {
+      "video": "NonViolence/NV_138.npy",
+      "true": "NonViolence",
+      "pred": "Violence",
+      "prob_violence": 0.7016,
+      "type": "FP",
+      "duration": 3.92,
+      "fps": 25.0,
+      "resolution": "640x360"
+    },
+    {
+      "video": "NonViolence/NV_14.npy",
+      "true": "NonViolence",
+      "pred": "Violence",
+      "prob_violence": 1.0,
+      "type": "FP",
+      "duration": 4.4,
+      "fps": 25.0,
+      "resolution": "1280x720"
+    },
+    {
+      "video": "NonViolence/NV_354.npy",
+      "true": "NonViolence",
+      "pred": "Violence",
+      "prob_violence": 0.9649,
+      "type": "FP",
+      "duration": 2.91,
+      "fps": 12.4,
+      "resolution": "1920x1080"
+    },
+    {
+      "video": "NonViolence/NV_365.npy",
+      "true": "NonViolence",
+      "pred": "Violence",
+      "prob_violence": 0.8552,
+      "type": "FP",
+      "duration": 5.0,
+      "fps": 11.0,
+      "resolution": "224x224"
+    },
+    {
+      "video": "NonViolence/NV_590.npy",
+      "true": "NonViolence",
+      "pred": "Violence",
+      "prob_violence": 1.0,
+      "type": "FP",
+      "duration": 5.0,
+      "fps": 30.0,
+      "resolution": "224x224"
+    },
+    {
+      "video": "NonViolence/NV_976.npy",
+      "true": "NonViolence",
+      "pred": "Violence",
+      "prob_violence": 0.9129,
+      "type": "FP",
+      "duration": 5.0,
+      "fps": 29.0,
+      "resolution": "224x224"
+    },
+    {
+      "video": "Violence/V_7.npy",
+      "true": "Violence",
+      "pred": "NonViolence",
+      "prob_violence": 0.1847,
+      "type": "FN",
+      "duration": 4.2,
+      "fps": 16.7,
+      "resolution": "1920x1080"
+    },
+    {
+      "video": "Violence/V_709.npy",
+      "true": "Violence",
+      "pred": "NonViolence",
+      "prob_violence": 0.0642,
+      "type": "FN",
+      "duration": 5.0,
+      "fps": 25.0,
+      "resolution": "224x224"
+    },
+    {
+      "video": "Violence/V_718.npy",
+      "true": "Violence",
+      "pred": "NonViolence",
+      "prob_violence": 0.0008,
+      "type": "FN",
+      "duration": 5.0,
+      "fps": 25.0,
+      "resolution": "224x224"
+    },
+    {
+      "video": "Violence/V_738.npy",
+      "true": "Violence",
+      "pred": "NonViolence",
+      "prob_violence": 0.0591,
+      "type": "FN",
+      "duration": 5.0,
+      "fps": 23.0,
+      "resolution": "224x224"
+    },
+    {
+      "video": "Violence/V_743.npy",
+      "true": "Violence",
+      "pred": "NonViolence",
+      "prob_violence": 0.4126,
+      "type": "FN",
+      "duration": 4.7,
+      "fps": 30.0,
+      "resolution": "640x360"
+    },
+    {
+      "video": "Violence/V_8.npy",
+      "true": "Violence",
+      "pred": "NonViolence",
+      "prob_violence": 0.0004,
+      "type": "FN",
+      "duration": 5.32,
+      "fps": 16.0,
+      "resolution": "1920x1080"
+    }
+  ],
+  "gru_errors": [
+    {
+      "video": "NonViolence/NV_14.npy",
+      "true": "NonViolence",
+      "pred": "Violence",
+      "prob_violence": 0.9954,
+      "type": "FP",
+      "duration": 4.4,
+      "fps": 25.0,
+      "resolution": "1280x720"
+    },
+    {
+      "video": "NonViolence/NV_226.npy",
+      "true": "NonViolence",
+      "pred": "Violence",
+      "prob_violence": 0.7508,
+      "type": "FP",
+      "duration": 5.37,
+      "fps": 30.0,
+      "resolution": "854x480"
+    },
+    {
+      "video": "NonViolence/NV_559.npy",
+      "true": "NonViolence",
+      "pred": "Violence",
+      "prob_violence": 0.6454,
+      "type": "FP",
+      "duration": 5.0,
+      "fps": 25.0,
+      "resolution": "224x224"
+    },
+    {
+      "video": "NonViolence/NV_590.npy",
+      "true": "NonViolence",
+      "pred": "Violence",
+      "prob_violence": 1.0,
+      "type": "FP",
+      "duration": 5.0,
+      "fps": 30.0,
+      "resolution": "224x224"
+    },
+    {
+      "video": "Violence/V_7.npy",
+      "true": "Violence",
+      "pred": "NonViolence",
+      "prob_violence": 0.0167,
+      "type": "FN",
+      "duration": 4.2,
+      "fps": 16.7,
+      "resolution": "1920x1080"
+    },
+    {
+      "video": "Violence/V_743.npy",
+      "true": "Violence",
+      "pred": "NonViolence",
+      "prob_violence": 0.4366,
+      "type": "FN",
+      "duration": 4.7,
+      "fps": 30.0,
+      "resolution": "640x360"
+    },
+    {
+      "video": "Violence/V_8.npy",
+      "true": "Violence",
+      "pred": "NonViolence",
+      "prob_violence": 0.0004,
+      "type": "FN",
+      "duration": 5.32,
+      "fps": 16.0,
+      "resolution": "1920x1080"
+    }
+  ]
+}

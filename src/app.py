@@ -20,32 +20,36 @@ class NoCheckpoint(RuntimeError):
     pass
 
 
-def find_checkpoint(results_dir=None):
+def find_checkpoint(results_dir=None, model_name=None):
     results_dir = RESULTS if results_dir is None else results_dir
-    for m in MODEL_PREF:
+    order = [model_name] if model_name in MODEL_PREF else MODEL_PREF
+    for m in order:
         p = Path(results_dir) / m / "best.pt"
         if p.exists():
             return m, p
     return None, None
 
 
-def load(results_dir=None):
-    name, p = find_checkpoint(results_dir)
+def load(results_dir=None, model_name=None):
+    name, p = find_checkpoint(results_dir, model_name=model_name)
     if p is None:
         raise NoCheckpoint("Eğitilmiş model bulunamadı (results/<model>/best.pt). "
                            "Önce src/train.py çalıştırın; rastgele tahmin üretilmez.")
-    key = str(p)
+    device = "cuda" if torch.cuda.is_available() else "cpu"
+    key = f"{p}:{device}"
     if key not in _cache:
-        ck = torch.load(p, map_location="cpu")
+        ck = torch.load(p, map_location=device)
         m = build(name, pretrained=False); m.load_state_dict(ck["model"])
-        _cache[key] = (name, m.eval())
+        _cache[key] = (name, m.to(device).eval())
     return _cache[key]
 
 
 @torch.no_grad()
-def analyze(video_path, results_dir=None, n_windows=MAX_WINDOWS, reader=read_video_frames):
-    """Döner: dict(model, times, probs, max_prob, verdict, duration). Checkpoint yoksa NoCheckpoint."""
-    name, model = load(results_dir)
+def analyze(video_path, results_dir=None, n_windows=MAX_WINDOWS, reader=read_video_frames,
+            threshold=THRESHOLD, model_name=None):
+    """Döner: dict(model, times, probs, max_prob, mean_prob, verdict, duration, threshold). Checkpoint yoksa NoCheckpoint."""
+    name, model = load(results_dir, model_name=model_name)
+    device = next(model.parameters()).device
     _, meta = reader(video_path, n=1)  # yalnız meta
     total = meta["frames"]; fps = meta["fps"] or 25.0
     n_windows = max(1, min(n_windows, total // N_FRAMES or 1))
@@ -53,23 +57,25 @@ def analyze(video_path, results_dir=None, n_windows=MAX_WINDOWS, reader=read_vid
     probs, times = [], []
     for a, b in zip(edges[:-1], edges[1:]):
         fr, _ = reader(video_path, n=N_FRAMES, start=int(a), end=max(int(b), int(a) + 1))
-        p = torch.softmax(model(prepare(fr)), 1)[0, 1].item()
+        p = torch.softmax(model(prepare(fr, device=device)), 1)[0, 1].item()
         probs.append(p); times.append(float((a + b) / 2 / fps))
     mx = max(probs)
     return dict(model=name, times=times, probs=probs, max_prob=mx, mean_prob=float(np.mean(probs)),
-                verdict="THREAT" if mx >= THRESHOLD else "CLEAR", duration=float(total / fps))
+                verdict="THREAT" if mx >= threshold else "CLEAR", duration=float(total / fps),
+                threshold=float(threshold))
 
 
 def timeline_figure(res):
     import matplotlib; matplotlib.use("Agg")
     import matplotlib.pyplot as plt
+    thr = res.get("threshold", THRESHOLD)
     fig, ax = plt.subplots(figsize=(7, 2.6), facecolor="#0a0d10")
     ax.set_facecolor("#0a0d10")
     t, p = res["times"], res["probs"]
-    ax.plot(t, p, color="#f2c230", lw=1.5, marker="s", ms=3)
-    ax.fill_between(t, p, THRESHOLD, where=np.array(p) >= THRESHOLD, color="#e0322b", alpha=0.45)
-    ax.axhline(THRESHOLD, color="#e0322b", ls="--", lw=0.8)
-    ax.set_ylim(0, 1); ax.set_xlabel("t (s)", color="#8aa0a8"); ax.set_ylabel("P(threat)", color="#8aa0a8")
+    ax.plot(t, p, color="#f2c230", lw=1.6, marker="s", ms=3.5)
+    ax.fill_between(t, p, thr, where=np.array(p) >= thr, color="#e0322b", alpha=0.45)
+    ax.axhline(thr, color="#e0322b", ls="--", lw=0.9)
+    ax.set_ylim(0, 1.02); ax.set_xlabel("t (s)", color="#8aa0a8"); ax.set_ylabel("P(threat)", color="#8aa0a8")
     ax.tick_params(colors="#8aa0a8")
     for s in ax.spines.values():
         s.set_color("#2a3a40")
@@ -84,22 +90,26 @@ def hud_html(res=None, msg=None):
     if res is None:
         return '<div class="hud-box"><div class="hud-tag">[ STANDBY ]</div><div>AWAITING FEED</div></div>'
     cls = "threat" if res["verdict"] == "THREAT" else "clear"
+    thr = res.get("threshold", THRESHOLD)
     return (f'<div class="hud-box {cls}"><div class="hud-tag">[ ASSESSMENT ]</div>'
             f'<div class="hud-big">{res["verdict"]}</div>'
             f'<div>peak {res["max_prob"]*100:.1f}% &middot; mean {res["mean_prob"]*100:.1f}% &middot; '
-            f'{len(res["probs"])} windows &middot; {res["duration"]:.1f}s &middot; model:{res["model"]}</div></div>')
+            f'thr {thr*100:.0f}% &middot; {len(res["probs"])} windows &middot; '
+            f'{res["duration"]:.1f}s &middot; model:{res["model"]}</div></div>')
 
 
-def run(video):
+def run(video, threshold=THRESHOLD, model_choice="auto"):
     if video is None:
         return hud_html(msg="Video yüklenmedi."), None, []
+    m_name = None if model_choice == "auto" else model_choice
     try:
-        res = analyze(video)
+        res = analyze(video, threshold=float(threshold), model_name=m_name)
     except NoCheckpoint as e:
         return hud_html(msg=f"MODEL YOK: {e}"), None, []
     except Exception as e:
         return hud_html(msg=f"Analiz hatası: {e}"), None, []
-    rows = [[f"{t:.1f}", f"{p*100:.1f}%", "THREAT" if p >= THRESHOLD else "-"] for t, p in zip(res["times"], res["probs"])]
+    thr = res["threshold"]
+    rows = [[f"{t:.1f}", f"{p*100:.1f}%", "THREAT" if p >= thr else "-"] for t, p in zip(res["times"], res["probs"])]
     return hud_html(res), timeline_figure(res), rows
 
 
@@ -124,13 +134,22 @@ def build_ui():
         gr.HTML('<h2 class="hud-title">// THREAT WATCH &mdash; VIDEO ANALYSIS</h2>')
         with gr.Row():
             with gr.Column():
-                vid = gr.Video(label="FEED INPUT"); btn = gr.Button("ANALYZE", variant="primary")
+                vid = gr.Video(label="FEED INPUT")
+                with gr.Row():
+                    model_sel = gr.Radio(["auto", "gru", "baseline"], value="auto", label="MODEL")
+                    thr_sl = gr.Slider(0.1, 0.9, value=THRESHOLD, step=0.05, label="THRESHOLD")
+                btn = gr.Button("ANALYZE", variant="primary")
             with gr.Column():
                 verdict = gr.HTML(hud_html()); plot = gr.Plot(label="THREAT TIMELINE")
         tbl = gr.Dataframe(headers=["t (s)", "P(threat)", "flag"], label="WINDOWS")
-        btn.click(run, vid, [verdict, plot, tbl])
+        btn.click(run, [vid, thr_sl, model_sel], [verdict, plot, tbl])
     return demo
 
 
 if __name__ == "__main__":
-    build_ui().launch(css=CSS)
+    import argparse
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--port", type=int, default=7860)
+    ap.add_argument("--host", default="127.0.0.1")
+    a = ap.parse_args()
+    build_ui().launch(server_name=a.host, server_port=a.port, css=CSS)
