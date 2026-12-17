@@ -208,43 +208,59 @@ def test_app_build_ui_if_gradio():
 
 def test_web_app_api_analyze_and_live(tmp_path, monkeypatch):
     fastapi_test = pytest.importorskip("fastapi.testclient")
-    import cv2, web_app
+    import cv2, soc_engine, web_app
 
     d = tmp_path / "gru"; d.mkdir()
     torch.save({"model": build("gru", pretrained=False).state_dict()}, d / "best.pt")
     app._cache.clear()
     monkeypatch.setattr(web_app, "MEDIA_DIR", tmp_path / "media")
     monkeypatch.setattr(web_app, "INCIDENTS_DIR", tmp_path / "incidents")
-    (tmp_path / "media").mkdir(); (tmp_path / "incidents").mkdir()
-    web_app._live_sessions.clear(); web_app._incidents_index.clear()
+    monkeypatch.setattr(soc_engine, "INCIDENTS_DIR", tmp_path / "incidents")
+    monkeypatch.setattr(soc_engine, "FEEDBACK_DIR", tmp_path / "feedback")
+    (tmp_path / "media").mkdir(); (tmp_path / "incidents").mkdir(); (tmp_path / "feedback").mkdir()
 
-    client = fastapi_test.TestClient(web_app.create_app(results_dir=tmp_path))
+    fastapi_app = web_app.create_app(results_dir=tmp_path, db_path=tmp_path / "soc.db", auto_start_demo=False)
+    client = fastapi_test.TestClient(fastapi_app)
     assert client.get("/").status_code == 200
     info = client.get("/api/info").json()
     assert info["active_model"] == "gru"
 
-    # 1) Video analizi + tehdit klibi kaydı (eşik 0.0 -> kesin tehdit)
+    # 1) Toplu adli tarama (batch NVR) + SQLite olay kaydı
     vid_path = tmp_path / "in.mp4"
     w = cv2.VideoWriter(str(vid_path), cv2.VideoWriter_fourcc(*"mp4v"), 20.0, (160, 120))
     for i in range(24):
         w.write(np.full((120, 160, 3), (i * 9) % 255, dtype=np.uint8))
     w.release()
     with open(vid_path, "rb") as f:
-        r = client.post("/api/analyze", files={"file": ("in.mp4", f, "video/mp4")},
-                        data={"model": "gru", "threshold": "0.0", "n_windows": "4", "save_clips": "true"})
+        r = client.post("/api/forensic/batch", files=[("files", ("in.mp4", f, "video/mp4"))],
+                        data={"model": "gru", "threshold": "0.0", "n_windows": "4"})
     assert r.status_code == 200
-    body = r.json()
-    assert body["verdict"] == "THREAT" and len(body["segments"]) >= 1
-    assert body["segments"][0]["thumb_url"] is not None
+    b = r.json()
+    assert b["scanned"] == 1 and b["threats_found"] == 1
 
-    # 2) Canlı akış: 4 karede hızlı tahmin + otomatik olay kaydı
+    # 2) Operatör triyajı: FALSE_ALARM -> MLOps feedback klasörüne kaydedilmeli
+    evs = client.get("/api/events?status=OPEN").json()["events"]
+    assert len(evs) >= 1
+    ev_id = evs[0]["id"]
+    tr = client.patch(f"/api/events/{ev_id}", json={"status": "FALSE_ALARM"}).json()
+    assert tr["event"]["status"] == "FALSE_ALARM"
+    assert (tmp_path / "feedback" / f"{ev_id}.json").exists()
+    assert client.get("/api/events/export?fmt=csv").status_code == 200
+
+    # 3) Canlı akış: 4 karede hızlı tahmin + otomatik olay kaydı
     ok, enc = cv2.imencode(".jpg", np.full((120, 160, 3), 100, dtype=np.uint8))
     assert ok
     jpg = enc.tobytes()
-    for i in range(app.LIVE_MIN_FRAMES - 1):
+    for _ in range(app.LIVE_MIN_FRAMES - 1):
         lr = client.post("/api/live/frame?session_id=t1&model=gru&threshold=0.0", content=jpg).json()
         assert lr["ready"] is False
     lr = client.post("/api/live/frame?session_id=t1&model=gru&threshold=0.0", content=jpg).json()
     assert lr["ready"] is True and lr["verdict"] == "THREAT" and lr["event"] is not None
-    incs = client.get("/api/incidents").json()["incidents"]
-    assert len(incs) >= 2
+
+    # 4) Ayarlar & kamera ekle/kaldır
+    cfg = client.post("/api/config", json={"threshold": 0.65, "smooth": 4}).json()
+    assert cfg["threshold"] == 0.65 and cfg["smooth"] == 4
+    cam = client.post("/api/cameras", json={"name": "TEST-CAM", "source": str(vid_path)}).json()
+    assert cam["name"] == "TEST-CAM"
+    assert client.delete(f"/api/cameras/{cam['id']}").status_code == 200
+    fastapi_app.state.soc.shutdown()

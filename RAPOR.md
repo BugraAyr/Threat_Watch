@@ -85,19 +85,20 @@ Test kümesindeki 300 video üzerinde yapılan hata analizi ([results/error_anal
 
 ---
 
-## 7. Web Uygulaması (FastAPI + HTML5 Canlı HUD)
-Ana uygulama (`src/web_app.py` + `src/static/index.html`), Gradio kısıtlarını aşarak düşük gecikmeli, etkileşimli bir web arayüzü sunar (alternatif Gradio prototipi `src/app.py` olarak korunmuştur):
-- **VİDEO ANALİZİ:** Yüklenen (`.mp4`, `.webm`, `.avi`) veya örnek (`V_121`, `NV_15`) videolar `common.read_all_frames` ile tek geçişte çözülür. HTML5 `<video>` oynatıcı üzerinde canlı kırmızı/yeşil HUD çerçevesi akar; altındaki **interaktif Canvas zaman çizelgesinde** herhangi bir saniyeye tıklayınca video anında o ana atlar. Tespit edilen tehdit aralıkları otomatik `.mp4` klip ve küçük resim olarak kaydedilir; `gru vs baseline` karşılaştırma ve JSON rapor indirme desteklenir.
-- **CANLI KAMERA (30 FPS):** Tarayıcı kamerası `getUserMedia` ile kasmadan 30 FPS akar; arka planda 250 ms'de bir hafif JPEG kareler `POST /api/live/frame` ile GPU modeline gider. 4. kareden (~1 sn) itibaren canlı olasılık grafiği ve video üstü HUD güncellenir; eşik aşıldığında opsiyonel sesli bip çalar ve son ~5 sn'lik canlı kamera klibi otomatik `.mp4` olarak **Yakalanan Olaylar** sekmesine kaydedilir.
-- **YAKALANAN OLAYLAR:** Video ve canlı kameradan kaydedilen tüm tehdit kliplerini tek yerden izleme, indirme ve silme.
+## 7. AI Güvenlik Operasyon Merkezi (SOC / AI-VMS)
+Gerçek dünya VMS/NVR literatürü (Frigate NVR, Scylla AI, Verkada Command ve çoklu kamera RTSP/SOC mimarileri) doğrultusunda tekil video yükleme yaklaşımı yerine **istisna odaklı çoklu kamera komuta merkezi** (`src/soc_engine.py`, `src/web_app.py`, `src/static/index.html`) geliştirilmiştir:
+- **KOMUTA MERKEZİ (2×2 Çoklu Kamera Duvarı):** Bağımsız arka plan iş parçacıklarında çalışan 3 canlı MJPEG CCTV kanalı + 4. slot olarak tarayıcıdan tek tıkla bağlanan 30 FPS yerel webcam ve `+ RTSP / IP Kamera Ekle` desteği (`rtsp://...`). Şiddet tespit edildiğinde ilgili kamera kırmızı yanıp söner, kanıt karesi ve `.mp4` klibi kaydedilir.
+- **ALARM MERKEZİ & TRİYAJ (SQLite + Human-in-the-Loop MLOps):** Tüm alarmlar kalıcı `data/soc_events.db` veritabanına `OPEN` statüsüyle kaydedilir. Operatör tek tıkla **`✓ Onayla`** (`CONFIRMED`), **`✕ Yanlış Alarm`** (`FALSE_ALARM` → kanıt klibini ve metaverisini `data/feedback/false_positives/` klasörüne kopyalar) veya **`✓ Çözüldü`** (`RESOLVED`) işaretleyebilir; olayları CSV/JSON olarak dışa aktarabilir.
+- **ADLİ TARAMA (Toplu NVR Arşiv Tarayıcı):** Çoklu video/NVR kayıtlarını tek seferde GPU üzerinde tarayıp (6 klip ~8.8 sn) sadece şiddet içeren kayıtları ve saniye aralıklarını çıkarır.
+- **ENTEGRASYON & AYARLAR:** Global alarm eşiği, yumuşatma, cooldown, model seçimi (`gru`/`baseline`) ve **Webhook (Discord/Slack/HTTP JSON)** anlık alarm bildirimi.
 
-| Ana Ekran (`STANDBY`) | Şiddet Tespit (`V_121.mp4` → `THREAT`) |
+| Komuta Merkezi (2×2 Canlı Duvar) | Alarm Merkezi (SQLite Triyaj) |
 | :---: | :---: |
-| ![Standby](results/screens/01_standby.png) | ![Threat](results/screens/02_threat_V_121.png) |
+| ![SOC Wall](results/screens/01_soc_wall.png) | ![Alarm Triage](results/screens/02_alarm_triage.png) |
 
-| Temiz (`NV_15.mp4` → `CLEAR`) | Canlı Kamera (`30 FPS`) |
+| Toplu Adli Tarama (NVR Arşiv) | Entegrasyon & Webhook Ayarları |
 | :---: | :---: |
-| ![Clear](results/screens/03_clear_NV_15.png) | ![Live](results/screens/04_live.png) |
+| ![Forensic Batch](results/screens/03_forensic_batch.png) | ![Settings Webhook](results/screens/04_settings_webhook.png) |
 
 ---
 
