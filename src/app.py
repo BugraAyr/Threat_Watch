@@ -20,7 +20,8 @@ class NoCheckpoint(RuntimeError):
     pass
 
 
-def find_checkpoint(results_dir=RESULTS):
+def find_checkpoint(results_dir=None):
+    results_dir = RESULTS if results_dir is None else results_dir
     for m in MODEL_PREF:
         p = Path(results_dir) / m / "best.pt"
         if p.exists():
@@ -28,7 +29,7 @@ def find_checkpoint(results_dir=RESULTS):
     return None, None
 
 
-def load(results_dir=RESULTS):
+def load(results_dir=None):
     name, p = find_checkpoint(results_dir)
     if p is None:
         raise NoCheckpoint("Eğitilmiş model bulunamadı (results/<model>/best.pt). "
@@ -42,7 +43,7 @@ def load(results_dir=RESULTS):
 
 
 @torch.no_grad()
-def analyze(video_path, results_dir=RESULTS, n_windows=MAX_WINDOWS, reader=read_video_frames):
+def analyze(video_path, results_dir=None, n_windows=MAX_WINDOWS, reader=read_video_frames):
     """Döner: dict(model, times, probs, max_prob, verdict, duration). Checkpoint yoksa NoCheckpoint."""
     name, model = load(results_dir)
     _, meta = reader(video_path, n=1)  # yalnız meta
