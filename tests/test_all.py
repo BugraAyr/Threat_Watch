@@ -82,20 +82,23 @@ def test_app_no_checkpoint(tmp_path, monkeypatch):
     with pytest.raises(app.NoCheckpoint):
         app.analyze("x.mp4", results_dir=tmp_path)
     monkeypatch.setattr(app, "RESULTS", tmp_path)
-    html, fig, rows = app.run("x.mp4")
-    assert "MODEL YOK" in html and fig is None and rows == []
+    html, fig, gal, rows, rpt = app.run("x.mp4")
+    assert "MODEL YOK" in html and fig is None and gal == [] and rows == [] and rpt is None
 
 
 def test_app_analyze_with_checkpoint(tmp_path):
-    d = tmp_path / "baseline"; d.mkdir()
-    torch.save({"model": build("baseline", pretrained=False).state_dict()}, d / "best.pt")
+    for name in ("baseline", "gru"):
+        d = tmp_path / name; d.mkdir()
+        torch.save({"model": build(name, pretrained=False).state_dict()}, d / "best.pt")
     app._cache.clear()
     bgr_frames = [np.random.randint(0, 255, (CACHE_SIZE, CACHE_SIZE, 3), dtype=np.uint8) for _ in range(64)]
     def loader(path):
         return bgr_frames, dict(frames=64, fps=8.0, duration=8.0, step=1)
-    res = app.analyze("x.mp4", results_dir=tmp_path, loader=loader)
+    res = app.analyze("x.mp4", results_dir=tmp_path, loader=loader, compare=True)
     assert res["verdict"] in ("THREAT", "CLEAR") and len(res["probs"]) == 4
+    assert res["alt_model"] == "baseline" and len(res["alt_probs"]) == 4
     assert 0.0 <= res["threat_ratio"] <= 1.0
+    assert len(app.keyframe_gallery(res)) >= 1
     assert app.timeline_figure(res) is not None
 
 
@@ -132,8 +135,8 @@ def test_evaluate_smoke(tmp_path):
 
 def test_app_threshold_and_standby(tmp_path):
     assert "STANDBY" in app.hud_html()
-    html, fig, rows = app.run(None)
-    assert "Video yüklenmedi" in html and fig is None and rows == []
+    html, fig, gal, rows, rpt = app.run(None)
+    assert "Video yüklenmedi" in html and fig is None and gal == [] and rows == [] and rpt is None
     d = tmp_path / "gru"; d.mkdir()
     torch.save({"model": build("gru", pretrained=False).state_dict()}, d / "best.pt")
     app._cache.clear()
@@ -184,13 +187,15 @@ def test_live_step_buffer_and_prediction(tmp_path):
     app._cache.clear()
     st = app.new_live_state()
     rgb = np.random.randint(0, 255, (120, 160, 3), dtype=np.uint8)
-    for i in range(N_FRAMES - 1):
-        hud, svg, st = app.live_step(rgb, st, threshold=0.5, model_choice="gru", results_dir=tmp_path)
-        assert f"TAMPON {i + 1}/{N_FRAMES}" in hud
+    for i in range(app.LIVE_MIN_FRAMES - 1):
+        hud, svg, imgs, evs, st = app.live_step(rgb, st, threshold=0.0, model_choice="gru", results_dir=tmp_path)
+        assert f"HAZIRLANIYOR {i + 1}/{app.LIVE_MIN_FRAMES}" in hud
         assert len(st["hist"]) == 0
-    hud, svg, st = app.live_step(rgb, st, threshold=0.5, model_choice="gru", results_dir=tmp_path)
+    # 4. kareden itibaren hızlı tahmin + eşik 0.0 olduğu için otomatik olay/kare kaydı
+    hud, svg, imgs, evs, st = app.live_step(rgb, st, threshold=0.0, model_choice="gru", results_dir=tmp_path)
     assert len(st["hist"]) == 1 and 0.0 <= st["hist"][0] <= 1.0
-    assert ("THREAT" in hud or "CLEAR" in hud) and "<svg" in svg
+    assert "THREAT" in hud and "<svg" in svg
+    assert len(evs) == 1 and len(imgs) == 1
 
 
 def test_app_build_ui_if_gradio():

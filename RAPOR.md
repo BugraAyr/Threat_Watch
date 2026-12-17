@@ -87,17 +87,17 @@ Test kümesindeki 300 video üzerinde yapılan hata analizi ([results/error_anal
 
 ## 7. Gradio HUD Arayüzü
 `src/app.py`, koyu temalı özgün bir HUD tasarımıyla üç sekme sunar:
-- **VİDEO ANALİZİ:** Yüklenen veya tarayıcı webcam'inden kaydedilen (`.webm` dahil) videoyu `common.read_all_frames` ile **bir kez sıralı** çözer (kare sayısı başlığı bulunmayan tarayıcı MediaRecorder kayıtlarında seek hatasını önler), en fazla 24 zaman penceresine bölerek her pencere için 16 kare üzerinden tehdit olasılığı `P(tehdit)` hesaplar. Karar kartı (`THREAT` / `CLEAR`), renkli olasılık göstergesi (gauge), zaman çizelgesi grafiği, pencere tablosu, model seçimi (`auto`, `gru`, `baseline`) ve karar eşiği (`0.10`–`0.90`) sunar.
-- **CANLI İZLEME:** Webcam akışından her ~0.3 saniyede bir RGB kare alarak son 16 karelik kayan pencere (yaklaşık 4.8 sn) üzerinde anlık tehdit olasılığı ve canlı SVG olasılık grafiği üretir.
+- **VİDEO ANALİZİ:** Yüklenen veya tarayıcı webcam'inden kaydedilen (`.webm` dahil) videoyu `common.read_all_frames` ile **bir kez sıralı** çözer (kare sayısı başlığı bulunmayan tarayıcı MediaRecorder kayıtlarında seek hatasını önler). Tek ekranda sığan yerleşim, tek tıkla çalışan örnek klipler (`V_121`, `NV_15`), **Tehdit Anları / Kritik Kareler galerisi**, **`gru` vs `baseline` yan yana karşılaştırma modu**, ayarlanabilir pencere sayısı/eşik ve indirilebilir **JSON analiz raporu** sunar.
+- **CANLI İZLEME:** Webcam akışında 16 kareyi beklemeden **4. kareden (~1.2 sn)** itibaren mevcut tamponu örnekleyerek hızlı tahmin başlatır; hareketli ortalama yumuşatma (1–5), opsiyonel sesli uyarı (Web Audio bip), canlı SVG grafiği ve eşik aşıldığında kamera karesini otomatik kaydeden **Olay Geçmişi / Yakalanan Tehdit Anları** galerisi içerir.
 - **HAKKINDA:** Model mimarisi özeti ve `results/metrics.json` üzerinden dinamik test metrikleri tablosu.
 
 | Bekleme (`STANDBY`) | Şiddet Tespit (`V_121.mp4` → `THREAT`) |
 | :---: | :---: |
 | ![Standby](results/screens/01_standby.png) | ![Threat](results/screens/02_threat_V_121.png) |
 
-| Temiz (`NV_120.mp4` → `CLEAR`) | Canlı İzleme (`CANLI İZLEME`) |
+| Temiz (`NV_15.mp4` → `CLEAR`) | Canlı İzleme (`CANLI İZLEME`) |
 | :---: | :---: |
-| ![Clear](results/screens/03_clear_NV_120.png) | ![Live](results/screens/04_live.png) |
+| ![Clear](results/screens/03_clear_NV_15.png) | ![Live](results/screens/04_live.png) |
 
 ---
 
