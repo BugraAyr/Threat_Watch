@@ -8,5 +8,6 @@ PY = C:\Users\bugra\orkestra\dl-proje\.venv\Scripts\python.exe
 - [bitti] `src/evaluate.py` -> test metrikleri ve grafikler (`baseline`: %96.0 acc / 0.9865 AUC; `gru`: %97.7 acc / 0.9957 AUC).
 - [bitti] `scripts/plot_curves.py` & `scripts/error_analysis.py` -> `results/curves.png`, `results/model_comparison.png`, `results/error_samples.png`, `results/error_analysis.json` (baseline 12 hata, gru 7 hata).
 - [bitti] `src/app.py` -> Gradio HUD arayüzü (model seçimi, eşik kaydırıcı, CUDA desteği), canlı ekran görüntüleri `results/screens/`.
-- [bitti] `tests/test_all.py` -> 13 test (GPU venv'de 13/13 geçti).
+- [bitti] Webcam/`.webm` sıralı video çözme düzeltmesi (`src/common.py`), `CANLI İZLEME` kayan pencere sekmesi ve yenilenen koyu HUD arayüzü (`src/app.py`), 4 ekran görüntüsü (`results/screens/01..04`).
+- [bitti] `tests/test_all.py` -> 15 test (GPU venv'de 15/15 geçti).
 - [bitti] `RAPOR.md`, `README.md`, `requirements.txt` tamamlandı.

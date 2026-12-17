@@ -90,11 +90,12 @@ def test_app_analyze_with_checkpoint(tmp_path):
     d = tmp_path / "baseline"; d.mkdir()
     torch.save({"model": build("baseline", pretrained=False).state_dict()}, d / "best.pt")
     app._cache.clear()
-    frames = np.random.randint(0, 255, (N_FRAMES, CACHE_SIZE, CACHE_SIZE, 3), dtype=np.uint8)
-    def reader(path, n=N_FRAMES, start=0, end=None):
-        return frames[:n] if n != N_FRAMES else frames, dict(frames=64, fps=8.0)
-    res = app.analyze("x.mp4", results_dir=tmp_path, reader=reader)
+    bgr_frames = [np.random.randint(0, 255, (CACHE_SIZE, CACHE_SIZE, 3), dtype=np.uint8) for _ in range(64)]
+    def loader(path):
+        return bgr_frames, dict(frames=64, fps=8.0, duration=8.0, step=1)
+    res = app.analyze("x.mp4", results_dir=tmp_path, loader=loader)
     assert res["verdict"] in ("THREAT", "CLEAR") and len(res["probs"]) == 4
+    assert 0.0 <= res["threat_ratio"] <= 1.0
     assert app.timeline_figure(res) is not None
 
 
@@ -136,15 +137,65 @@ def test_app_threshold_and_standby(tmp_path):
     d = tmp_path / "gru"; d.mkdir()
     torch.save({"model": build("gru", pretrained=False).state_dict()}, d / "best.pt")
     app._cache.clear()
-    frames = np.random.randint(0, 255, (N_FRAMES, CACHE_SIZE, CACHE_SIZE, 3), dtype=np.uint8)
-    def reader(path, n=N_FRAMES, start=0, end=None):
-        return frames[:n] if n != N_FRAMES else frames, dict(frames=32, fps=8.0)
-    r_lo = app.analyze("x.mp4", results_dir=tmp_path, reader=reader, threshold=0.0, model_name="gru")
-    r_hi = app.analyze("x.mp4", results_dir=tmp_path, reader=reader, threshold=1.01, model_name="gru")
+    bgr_frames = [np.random.randint(0, 255, (CACHE_SIZE, CACHE_SIZE, 3), dtype=np.uint8) for _ in range(32)]
+    def loader(path):
+        return bgr_frames, dict(frames=32, fps=8.0, duration=4.0, step=1)
+    r_lo = app.analyze("x.mp4", results_dir=tmp_path, loader=loader, threshold=0.0, model_name="gru")
+    r_hi = app.analyze("x.mp4", results_dir=tmp_path, loader=loader, threshold=1.01, model_name="gru")
     assert r_lo["verdict"] == "THREAT" and r_hi["verdict"] == "CLEAR" and r_lo["model"] == "gru"
+
+
+def test_read_all_frames_and_zero_count_fallback(tmp_path, monkeypatch):
+    import cv2, common
+    vid_path = tmp_path / "sample.mp4"
+    w = cv2.VideoWriter(str(vid_path), cv2.VideoWriter_fourcc(*"mp4v"), 25.0, (160, 120))
+    for i in range(24):
+        w.write(np.full((120, 160, 3), (i * 10) % 255, dtype=np.uint8))
+    w.release()
+
+    frames, meta = common.read_all_frames(vid_path)
+    assert len(frames) == 24 and meta["frames"] == 24 and 1.0 <= meta["fps"] <= 120.0
+
+    # CAP_PROP_FRAME_COUNT <= 0 (tarayıcı webm kayıtları gibi) durumunda sıralı çözme yedeği
+    real_vc = cv2.VideoCapture
+    class ZeroCountCap:
+        def __init__(self, p):
+            self._cap = real_vc(p)
+        def isOpened(self): return self._cap.isOpened()
+        def get(self, prop):
+            if prop == cv2.CAP_PROP_FRAME_COUNT:
+                return 0.0
+            if prop == cv2.CAP_PROP_FPS:
+                return 1000.0  # geçersiz fps -> sane_fps / POS_MSEC / 30 fallback
+            return self._cap.get(prop)
+        def read(self): return self._cap.read()
+        def set(self, k, v): return self._cap.set(k, v)
+        def release(self): return self._cap.release()
+
+    monkeypatch.setattr(common.cv2, "VideoCapture", ZeroCountCap)
+    clip, m2 = common.read_video_frames(vid_path, n=N_FRAMES)
+    assert clip.shape == (N_FRAMES, CACHE_SIZE, CACHE_SIZE, 3)
+    assert m2["frames"] == 24 and 1.0 <= m2["fps"] <= 120.0
+
+
+def test_live_step_buffer_and_prediction(tmp_path):
+    d = tmp_path / "gru"; d.mkdir()
+    torch.save({"model": build("gru", pretrained=False).state_dict()}, d / "best.pt")
+    app._cache.clear()
+    st = app.new_live_state()
+    rgb = np.random.randint(0, 255, (120, 160, 3), dtype=np.uint8)
+    for i in range(N_FRAMES - 1):
+        hud, svg, st = app.live_step(rgb, st, threshold=0.5, model_choice="gru", results_dir=tmp_path)
+        assert f"TAMPON {i + 1}/{N_FRAMES}" in hud
+        assert len(st["hist"]) == 0
+    hud, svg, st = app.live_step(rgb, st, threshold=0.5, model_choice="gru", results_dir=tmp_path)
+    assert len(st["hist"]) == 1 and 0.0 <= st["hist"][0] <= 1.0
+    assert ("THREAT" in hud or "CLEAR" in hud) and "<svg" in svg
 
 
 def test_app_build_ui_if_gradio():
     gr = pytest.importorskip("gradio")
     demo = app.build_ui()
     assert isinstance(demo, gr.Blocks)
+    kw = app.launch_kwargs()
+    assert "css" in kw and "theme" in kw
