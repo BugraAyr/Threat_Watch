@@ -10,9 +10,12 @@ sys.path.insert(0, str(Path(__file__).parent))
 from common import CACHE, RAW, read_video_frames, CLASSES
 
 
+VIDEO_EXTS = {".mp4", ".avi"}
+
+
 def find_videos():
     vids = []
-    for p in sorted(RAW.rglob("*.mp4")):
+    for p in sorted(q for q in RAW.rglob("*") if q.is_file() and q.suffix.lower() in VIDEO_EXTS):
         lab = [c for c in CLASSES if c.lower() in [q.lower() for q in p.parts]]
         if lab:
             vids.append((p, lab[0]))

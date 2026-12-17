@@ -96,3 +96,16 @@ def test_app_analyze_with_checkpoint(tmp_path):
     res = app.analyze("x.mp4", results_dir=tmp_path, reader=reader)
     assert res["verdict"] in ("THREAT", "CLEAR") and len(res["probs"]) == 4
     assert app.timeline_figure(res) is not None
+
+
+def test_find_videos_mp4_and_avi_case_insensitive(tmp_path, monkeypatch):
+    import preprocess
+    for rel in ["Violence/a.mp4", "NonViolence/b.AVI", "NonViolence/c.txt"]:
+        f = tmp_path / rel
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_bytes(b"x")
+    monkeypatch.setattr(preprocess, "RAW", tmp_path)
+    got = preprocess.find_videos()
+    assert [(p.name, l) for p, l in got] == [("b.AVI", "NonViolence"), ("a.mp4", "Violence")] or \
+        sorted((p.name, l) for p, l in got) == [("a.mp4", "Violence"), ("b.AVI", "NonViolence")]
+    assert len(got) == 2
