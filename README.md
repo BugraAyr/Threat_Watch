@@ -24,7 +24,7 @@ Detaylı sonuçlar ve hata analizi için: [RAPOR.md](RAPOR.md).
 5. `python src/evaluate.py --model baseline` ve `--model gru` -> `results/metrics.json`, `results/<model>/{confusion_matrix,roc}.png`
 6. `python scripts/plot_curves.py` -> `results/curves.png`
 7. `python scripts/error_analysis.py` -> `results/{error_analysis.json, model_comparison.png, error_samples.png}`
-8. `python src/app.py [--host 127.0.0.1 --port 7860]` -> Gradio HUD arayüzü (`VİDEO ANALİZİ`: dosya/webcam `.webm`, tehdit anları galerisi, `gru` vs `baseline` karşılaştırma, JSON rapor; `CANLI İZLEME`: ~1.2 sn hızlı başlangıç, yumuşatma, otomatik olay/kare kaydı, sesli uyarı)
+8. `python src/web_app.py [--host 127.0.0.1 --port 7865]` -> **Ana Web Uygulaması (FastAPI + HTML5 HUD)**: akıcı 30 FPS canlı kamera + otomatik `.mp4` tehdit klibi kaydı, senkronize video oynatıcı + tıklanabilir zaman çizelgesi, `gru` vs `baseline` karşılaştırma ve olay galerisi (alternatif Gradio arayüzü: `python src/app.py`)
 9. `python -m pytest tests -q`
 
 Not: Arayüz teması özgündür; herhangi bir yapımın logosu, adı ya da görseli kullanılmaz.

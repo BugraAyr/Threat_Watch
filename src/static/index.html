@@ -1,0 +1,1003 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>THREAT WATCH — Canlı Video ve Kamera Tehdit Tespiti</title>
+<style>
+  :root {
+    --bg: #05080b;
+    --panel: #0b1116;
+    --panel-2: #0f171e;
+    --line: #1d2b35;
+    --dim: #7b93a0;
+    --text: #dce8ee;
+    --amber: #f2c230;
+    --red: #ff3b30;
+    --green: #2ee58d;
+    --cyan: #38bdf8;
+    --mono: 'JetBrains Mono', 'Cascadia Code', 'Consolas', monospace;
+    --sans: 'Inter', 'Segoe UI', system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: radial-gradient(1100px 600px at 12% -8%, #102432 0%, var(--bg) 55%);
+    color: var(--text);
+    font-family: var(--sans);
+    min-height: 100vh;
+    line-height: 1.45;
+  }
+  .wrap { max-width: 1380px; margin: 0 auto; padding: 14px 18px 28px; }
+
+  /* Header */
+  header {
+    display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap;
+    border-bottom: 1px solid var(--line); padding-bottom: 12px; margin-bottom: 14px;
+  }
+  .brand { display: flex; flex-direction: column; gap: 2px; }
+  .brand h1 {
+    font-family: var(--mono); font-size: 1.35rem; letter-spacing: .28em; color: var(--amber);
+    text-shadow: 0 0 18px rgba(242,194,48,.22);
+  }
+  .brand small { font-family: var(--mono); font-size: .72rem; letter-spacing: .12em; color: var(--dim); }
+  .badges { display: flex; gap: 8px; flex-wrap: wrap; }
+  .badge {
+    font-family: var(--mono); font-size: .7rem; letter-spacing: .1em;
+    padding: 4px 10px; border: 1px solid var(--line); background: var(--panel); color: var(--dim); border-radius: 4px;
+  }
+  .badge.ok { color: var(--green); border-color: rgba(46,229,141,.35); }
+
+  /* Nav tabs */
+  nav.tabs { display: flex; gap: 8px; margin-bottom: 14px; flex-wrap: wrap; }
+  .tab-btn {
+    font-family: var(--mono); font-size: .8rem; letter-spacing: .14em;
+    padding: 9px 16px; border: 1px solid var(--line); background: var(--panel); color: var(--dim);
+    border-radius: 5px; cursor: pointer; transition: .15s;
+  }
+  .tab-btn:hover { color: var(--text); border-color: #2f4554; }
+  .tab-btn.active { background: rgba(242,194,48,.12); color: var(--amber); border-color: var(--amber); }
+  .tab-panel { display: none; }
+  .tab-panel.active { display: block; }
+
+  /* Grid */
+  .grid { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(320px, .95fr); gap: 16px; align-items: start; }
+  @media (max-width: 960px) { .grid { grid-template-columns: 1fr; } }
+
+  /* Cards */
+  .card {
+    background: linear-gradient(180deg, #0d151c, var(--panel));
+    border: 1px solid var(--line); border-radius: 6px; padding: 14px;
+  }
+  .card + .card { margin-top: 12px; }
+  .card-title {
+    font-family: var(--mono); font-size: .72rem; letter-spacing: .18em; color: var(--dim);
+    text-transform: uppercase; display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;
+  }
+
+  /* Video stage + HUD overlay */
+  .stage {
+    position: relative; background: #030507; border: 2px solid var(--line); border-radius: 6px;
+    overflow: hidden; aspect-ratio: 16 / 9; display: flex; align-items: center; justify-content: center;
+    transition: border-color .18s, box-shadow .18s;
+  }
+  .stage.alarm {
+    border-color: var(--red);
+    box-shadow: 0 0 0 1px rgba(255,59,48,.4), 0 0 36px rgba(255,59,48,.35) inset;
+  }
+  .stage.safe { border-color: rgba(46,229,141,.5); }
+  .stage video { width: 100%; height: 100%; object-fit: contain; display: block; background: #000; }
+  .stage-empty {
+    position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 8px; color: var(--dim); text-align: center; padding: 20px; pointer-events: none;
+  }
+  .stage-empty b { font-family: var(--mono); color: var(--amber); letter-spacing: .18em; font-size: .95rem; }
+  .hud-overlay {
+    position: absolute; top: 10px; left: 10px; right: 10px; display: flex; justify-content: space-between;
+    align-items: center; pointer-events: none; z-index: 4;
+  }
+  .hud-pill {
+    font-family: var(--mono); font-size: .78rem; font-weight: 700; letter-spacing: .14em;
+    padding: 5px 11px; border-radius: 4px; background: rgba(5,8,11,.82); border: 1px solid var(--line);
+    backdrop-filter: blur(4px);
+  }
+  .hud-pill.threat { color: #fff; background: rgba(220,38,38,.9); border-color: #ff6b63; animation: pulse 1s infinite; }
+  .hud-pill.clear { color: var(--green); border-color: rgba(46,229,141,.45); }
+  .hud-pill.idle { color: var(--amber); border-color: rgba(242,194,48,.4); }
+  .hud-bar-wrap {
+    position: absolute; left: 10px; right: 10px; bottom: 44px; height: 5px; background: rgba(255,255,255,.12);
+    border-radius: 3px; overflow: hidden; pointer-events: none; z-index: 4;
+  }
+  .hud-bar-fill { height: 100%; width: 0%; background: var(--green); transition: width .12s linear; }
+  .hud-bar-fill.hot { background: linear-gradient(90deg, var(--amber), var(--red)); }
+
+  /* Interactive Timeline Canvas */
+  .timeline-box { margin-top: 12px; }
+  .timeline-wrap {
+    position: relative; background: #070c10; border: 1px solid var(--line); border-radius: 5px;
+    padding: 6px; cursor: pointer;
+  }
+  canvas.timeline { width: 100%; height: 128px; display: block; }
+  .timeline-hint { font-size: .75rem; color: var(--dim); margin-top: 6px; display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+
+  /* Segments list */
+  .segments { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; margin-top: 10px; }
+  .seg-card {
+    background: var(--panel-2); border: 1px solid rgba(255,59,48,.35); border-radius: 5px; overflow: hidden;
+    display: flex; flex-direction: column;
+  }
+  .seg-card img { width: 100%; height: 112px; object-fit: cover; background: #000; display: block; cursor: pointer; }
+  .seg-body { padding: 8px 10px; display: flex; flex-direction: column; gap: 6px; }
+  .seg-meta { font-family: var(--mono); font-size: .75rem; display: flex; justify-content: space-between; color: var(--text); }
+  .seg-meta .hot { color: var(--red); font-weight: 700; }
+  .seg-actions { display: flex; gap: 6px; }
+
+  /* Dropzone & Controls */
+  .dropzone {
+    border: 1.5px dashed #2b4150; border-radius: 6px; padding: 16px 12px; text-align: center;
+    background: rgba(15,23,30,.6); cursor: pointer; transition: .15s;
+  }
+  .dropzone:hover, .dropzone.drag { border-color: var(--amber); background: rgba(242,194,48,.06); }
+  .dropzone b { color: var(--amber); font-family: var(--mono); font-size: .85rem; letter-spacing: .08em; }
+  .dropzone p { color: var(--dim); font-size: .78rem; margin-top: 4px; }
+  input[type=file] { display: none; }
+
+  .btn-row { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+  button.btn, a.btn {
+    font-family: var(--mono); font-size: .78rem; letter-spacing: .1em; text-decoration: none;
+    padding: 9px 13px; border-radius: 5px; border: 1px solid var(--line); background: var(--panel-2);
+    color: var(--text); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    transition: .15s; flex: 1;
+  }
+  button.btn:hover, a.btn:hover { border-color: #3b5669; background: #15212b; }
+  button.btn.primary { background: var(--amber); color: #06090c; border-color: var(--amber); font-weight: 700; }
+  button.btn.primary:hover { background: #ffd44d; }
+  button.btn.danger { background: rgba(255,59,48,.16); color: #ff7b73; border-color: rgba(255,59,48,.5); }
+  button.btn.danger:hover { background: rgba(255,59,48,.28); }
+  button.btn.sm, a.btn.sm { padding: 5px 8px; font-size: .72rem; }
+  button.btn:disabled { opacity: .45; cursor: not-allowed; }
+
+  /* Verdict box */
+  .verdict-box {
+    border: 1px solid var(--line); border-radius: 6px; padding: 14px; background: #080d11; position: relative;
+  }
+  .verdict-box.threat { border-color: rgba(255,59,48,.75); box-shadow: 0 0 26px rgba(255,59,48,.16) inset; }
+  .verdict-box.clear { border-color: rgba(46,229,141,.45); }
+  .verdict-word { font-family: var(--mono); font-size: 2rem; letter-spacing: .26em; margin: 4px 0 8px; color: var(--amber); }
+  .verdict-box.threat .verdict-word { color: var(--red); }
+  .verdict-box.clear .verdict-word { color: var(--green); }
+  .gauge { position: relative; height: 9px; background: #152028; border-radius: 3px; overflow: hidden; }
+  .gauge-fill { height: 100%; width: 0%; transition: width .2s; background: var(--green); }
+  .gauge-fill.hot { background: linear-gradient(90deg, var(--amber), var(--red)); }
+  .gauge-thr { position: absolute; top: -2px; bottom: -2px; width: 2px; background: var(--amber); }
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 12px; }
+  .stat { border-left: 2px solid var(--line); padding-left: 8px; }
+  .stat span { display: block; font-family: var(--mono); font-size: .65rem; color: var(--dim); text-transform: uppercase; }
+  .stat b { font-family: var(--mono); font-size: .95rem; }
+  .cmp-note { margin-top: 10px; padding-top: 8px; border-top: 1px dashed var(--line); font-family: var(--mono); font-size: .76rem; color: var(--cyan); }
+
+  /* Form controls */
+  .ctrl { display: flex; flex-direction: column; gap: 5px; margin-top: 10px; }
+  .ctrl label { font-family: var(--mono); font-size: .72rem; color: var(--dim); display: flex; justify-content: space-between; }
+  .ctrl select, .ctrl input[type=range] { width: 100%; accent-color: var(--amber); }
+  .ctrl select {
+    background: var(--panel-2); color: var(--text); border: 1px solid var(--line);
+    padding: 7px 9px; border-radius: 4px; font-family: var(--mono); font-size: .8rem;
+  }
+  .check-row { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: .82rem; color: var(--text); cursor: pointer; }
+  .check-row input { accent-color: var(--amber); width: 16px; height: 16px; }
+
+  /* Incidents grid */
+  .incidents-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 12px; }
+  .inc-empty { color: var(--dim); font-size: .85rem; padding: 24px; text-align: center; border: 1px dashed var(--line); border-radius: 6px; }
+
+  /* Modal */
+  .modal-backdrop {
+    position: fixed; inset: 0; background: rgba(0,0,0,.78); display: none; align-items: center; justify-content: center;
+    z-index: 50; padding: 20px;
+  }
+  .modal-backdrop.open { display: flex; }
+  .modal { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; max-width: 780px; width: 100%; padding: 14px; }
+  .modal video { width: 100%; max-height: 68vh; background: #000; border-radius: 4px; margin-top: 10px; }
+
+  .spinner {
+    display: inline-block; width: 14px; height: 14px; border: 2px solid rgba(6,9,12,.3);
+    border-top-color: #06090c; border-radius: 50%; animation: spin .7s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @keyframes pulse { 50% { opacity: .65; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand">
+      <h1>// THREAT WATCH</h1>
+      <small>GERÇEK ZAMANLI VİDEO VE KAMERA ŞİDDET TESPİT SİSTEMİ · MobileNetV3 + BiGRU</small>
+    </div>
+    <div class="badges" id="headerBadges">
+      <span class="badge">YÜKLENİYOR...</span>
+    </div>
+  </header>
+
+  <nav class="tabs">
+    <button class="tab-btn active" data-tab="video">VİDEO ANALİZİ</button>
+    <button class="tab-btn" data-tab="live">CANLI KAMERA (30 FPS)</button>
+    <button class="tab-btn" data-tab="incidents">YAKALANAN OLAYLAR (<span id="incCount">0</span>)</button>
+  </nav>
+
+  <!-- ==================== TAB 1: VIDEO ANALIZI ==================== -->
+  <section class="tab-panel active" id="tab-video">
+    <div class="grid">
+      <div>
+        <div class="card">
+          <div class="card-title">
+            <span>SENKRONİZE VİDEO OYNATICI</span>
+            <span id="videoTimeLabel">0.0s / 0.0s</span>
+          </div>
+          <div class="stage" id="videoStage">
+            <video id="videoPlayer" controls playsinline></video>
+            <div class="stage-empty" id="videoEmpty">
+              <b>VİDEO SEÇİLMEDİ</b>
+              <span>Sağdan bir video yükleyin ya da örnek kliplerden birine tıklayın.</span>
+            </div>
+            <div class="hud-overlay">
+              <span class="hud-pill idle" id="videoHudPill">BEKLEMEDE</span>
+              <span class="hud-pill" id="videoHudProb" style="display:none">0.0%</span>
+            </div>
+            <div class="hud-bar-wrap"><div class="hud-bar-fill" id="videoHudBar"></div></div>
+          </div>
+
+          <div class="timeline-box">
+            <div class="card-title" style="margin-bottom:6px">
+              <span>İNTERAKTİF TEHDİT ZAMAN ÇİZELGESİ</span>
+              <span id="timelineLegend" style="color:var(--amber)">— gru</span>
+            </div>
+            <div class="timeline-wrap" id="timelineWrap">
+              <canvas class="timeline" id="timelineCanvas" width="840" height="128"></canvas>
+            </div>
+            <div class="timeline-hint">
+              <span>Grafikte herhangi bir saniyeye tıklayarak videoda doğrudan o ana atlayabilirsiniz.</span>
+              <span id="hoverTime"></span>
+            </div>
+          </div>
+        </div>
+
+        <div class="card" id="segmentsCard" style="display:none">
+          <div class="card-title">
+            <span>TESPİT EDİLEN TEHDİT ARALIKLARI (KLİP KAYITLARI)</span>
+            <span id="segCountLabel">0 aralık</span>
+          </div>
+          <div class="segments" id="segmentsList"></div>
+        </div>
+      </div>
+
+      <div>
+        <div class="card">
+          <div class="card-title"><span>KAYNAK SEÇİMİ</span></div>
+          <div class="dropzone" id="dropzone">
+            <b>+ VİDEO YÜKLE (MP4 / WEBM / AVI)</b>
+            <p>Dosyayı buraya sürükleyin veya tıklayın</p>
+            <input type="file" id="fileInput" accept="video/*">
+          </div>
+          <div class="btn-row" id="sampleButtons"></div>
+        </div>
+
+        <div class="card">
+          <div class="verdict-box" id="verdictBox">
+            <div class="card-title" style="margin-bottom:2px">
+              <span>DEĞERLENDİRME</span>
+              <span id="verdictThr">eşik 50%</span>
+            </div>
+            <div class="verdict-word" id="verdictWord">STANDBY</div>
+            <div class="gauge">
+              <div class="gauge-fill" id="verdictGauge"></div>
+              <div class="gauge-thr" id="verdictThrMark" style="left:50%"></div>
+            </div>
+            <div class="stats">
+              <div class="stat"><span>Tepe</span><b id="stPeak">-</b></div>
+              <div class="stat"><span>Ortalama</span><b id="stMean">-</b></div>
+              <div class="stat"><span>Tehdit Oranı</span><b id="stRatio">-</b></div>
+              <div class="stat"><span>Pencere</span><b id="stWin">-</b></div>
+              <div class="stat"><span>Süre</span><b id="stDur">-</b></div>
+              <div class="stat"><span>Model</span><b id="stModel">-</b></div>
+            </div>
+            <div class="cmp-note" id="cmpNote" style="display:none"></div>
+          </div>
+          <div class="btn-row">
+            <button class="btn" id="downloadJsonBtn" disabled>⬇ JSON RAPOR İNDİR</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title"><span>ANALİZ AYARLARI</span></div>
+          <div class="ctrl">
+            <label><span>KARAR EŞİĞİ (ANLIK GÜNCELLENİR)</span><b id="thrVal">0.50</b></label>
+            <input type="range" id="thrSlider" min="0.10" max="0.90" step="0.05" value="0.50">
+          </div>
+          <div class="ctrl">
+            <label><span>MODEL</span></label>
+            <select id="modelSelect">
+              <option value="auto">Otomatik (En İyi: gru)</option>
+              <option value="gru">gru (CNN + BiGRU)</option>
+              <option value="baseline">baseline (CNN + MeanPool)</option>
+            </select>
+          </div>
+          <div class="ctrl">
+            <label><span>PENCERE HASSASİYETİ</span><b id="winVal">16</b></label>
+            <input type="range" id="winSlider" min="4" max="24" step="4" value="16">
+          </div>
+          <label class="check-row">
+            <input type="checkbox" id="compareCheck">
+            <span>İki modeli yan yana karşılaştır (gru vs baseline)</span>
+          </label>
+          <div class="btn-row">
+            <button class="btn primary" id="reanalyzeBtn" disabled>YENİDEN ANALİZ ET</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== TAB 2: CANLI KAMERA ==================== -->
+  <section class="tab-panel" id="tab-live">
+    <div class="grid">
+      <div>
+        <div class="card">
+          <div class="card-title">
+            <span>CANLI KAMERA AKIŞI (30 FPS)</span>
+            <span id="liveStatusText">KAPALI</span>
+          </div>
+          <div class="stage" id="liveStage">
+            <video id="liveVideo" autoplay playsinline muted></video>
+            <div class="stage-empty" id="liveEmpty">
+              <b>KAMERA KAPALI</b>
+              <span>Canlı izlemeyi başlatmak için aşağıdaki "KAMERAYI BAŞLAT" butonuna basın.</span>
+            </div>
+            <div class="hud-overlay">
+              <span class="hud-pill idle" id="liveHudPill">HAZIR</span>
+              <span class="hud-pill" id="liveHudProb" style="display:none">0.0%</span>
+            </div>
+            <div class="hud-bar-wrap" style="bottom:12px"><div class="hud-bar-fill" id="liveHudBar"></div></div>
+          </div>
+
+          <div class="btn-row" style="margin-top:12px">
+            <button class="btn primary" id="startCamBtn">● KAMERAYI BAŞLAT</button>
+            <button class="btn danger" id="stopCamBtn" disabled>■ DURDUR</button>
+            <button class="btn" id="resetLiveBtn">↺ SIFIRLA</button>
+          </div>
+
+          <div class="timeline-box">
+            <div class="card-title" style="margin-bottom:6px">
+              <span>CANLI TEHDİT OLASILIĞI AKIŞI</span>
+              <span id="liveLatency">- ms</span>
+            </div>
+            <div class="timeline-wrap" style="cursor:default">
+              <canvas class="timeline" id="liveCanvas" width="840" height="120"></canvas>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <div class="card">
+          <div class="card-title"><span>CANLI İZLEME AYARLARI</span></div>
+          <div class="ctrl">
+            <label><span>ALARM EŞİĞİ</span><b id="liveThrVal">0.50</b></label>
+            <input type="range" id="liveThrSlider" min="0.10" max="0.90" step="0.05" value="0.50">
+          </div>
+          <div class="ctrl">
+            <label><span>YUMUŞATMA (SON N ÖLÇÜM)</span><b id="liveSmoothVal">3</b></label>
+            <input type="range" id="liveSmoothSlider" min="1" max="6" step="1" value="3">
+          </div>
+          <div class="ctrl">
+            <label><span>MODEL</span></label>
+            <select id="liveModelSelect">
+              <option value="auto">Otomatik (gru)</option>
+              <option value="gru">gru (CNN + BiGRU)</option>
+              <option value="baseline">baseline (CNN + MeanPool)</option>
+            </select>
+          </div>
+          <label class="check-row">
+            <input type="checkbox" id="liveSoundCheck">
+            <span>Tehdit anında sesli uyarı çal (Bip)</span>
+          </label>
+        </div>
+
+        <div class="card">
+          <div class="card-title">
+            <span>OTOMATİK YAKALANAN CANLI OLAYLAR</span>
+            <span id="liveEventsCount">0 kayıt</span>
+          </div>
+          <div id="liveEventsList" class="segments" style="grid-template-columns:1fr">
+            <div class="inc-empty">Eşik aşıldığında son ~5 sn'lik .mp4 klip ve kare buraya otomatik düşer.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== TAB 3: OLAYLAR ==================== -->
+  <section class="tab-panel" id="tab-incidents">
+    <div class="card">
+      <div class="card-title">
+        <span>KAYDEDİLEN TÜM TEHDİT KLİPLERİ VE ANLIK GÖRÜNTÜLER</span>
+        <button class="btn sm" style="flex:0" id="refreshIncBtn">↺ YENİLE</button>
+      </div>
+      <div id="incidentsGrid" class="incidents-grid">
+        <div class="inc-empty">Henüz kaydedilmiş olay yok.</div>
+      </div>
+    </div>
+  </section>
+</div>
+
+<!-- Klip oynatma modalı -->
+<div class="modal-backdrop" id="clipModal">
+  <div class="modal">
+    <div class="card-title" style="margin-bottom:0">
+      <span id="modalTitle">OLAY KLİBİ</span>
+      <button class="btn sm" style="flex:0" id="closeModalBtn">✕ KAPAT</button>
+    </div>
+    <video id="modalVideo" controls autoplay playsinline></video>
+  </div>
+</div>
+
+<canvas id="captureCanvas" width="256" height="192" style="display:none"></canvas>
+
+<script>
+const $ = id => document.getElementById(id);
+let currentAnalysis = null;
+let lastSource = null; // { type: 'file', file } | { type: 'sample', id }
+let liveStream = null;
+let liveTimer = null;
+let liveInFlight = false;
+let liveSessionId = 'sess_' + Math.random().toString(36).slice(2, 10);
+let liveHist = [];
+let liveEvents = [];
+let audioCtx = null;
+
+// --- Tabs ---
+document.querySelectorAll('.tab-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+    btn.classList.add('active');
+    $('tab-' + btn.dataset.tab).classList.add('active');
+    if (btn.dataset.tab === 'incidents') loadIncidents();
+    if (btn.dataset.tab === 'video') drawTimeline();
+    if (btn.dataset.tab === 'live') drawLiveChart();
+  });
+});
+
+// --- Beep ---
+function playBeep() {
+  try {
+    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = 'square';
+    osc.frequency.value = 880;
+    gain.gain.value = 0.06;
+    osc.connect(gain); gain.connect(audioCtx.destination);
+    osc.start();
+    setTimeout(() => osc.stop(), 140);
+  } catch (_) {}
+}
+
+// --- Boot / Info ---
+async function init() {
+  const res = await fetch('/api/info');
+  const info = await res.json();
+  const badges = [
+    `<span class="badge">MODEL · ${info.active_model || 'YOK'}</span>`,
+    `<span class="badge">CİHAZ · ${info.device}</span>`,
+  ];
+  const m = info.active_model && info.metrics ? info.metrics[info.active_model] : null;
+  if (m) {
+    badges.push(`<span class="badge ok">TEST ACC · ${(m.accuracy * 100).toFixed(1)}%</span>`);
+    if (m.roc_auc) badges.push(`<span class="badge ok">AUC · ${m.roc_auc.toFixed(3)}</span>`);
+  }
+  $('headerBadges').innerHTML = badges.join('');
+  $('incCount').textContent = info.incidents_count || 0;
+
+  const sb = $('sampleButtons');
+  sb.innerHTML = '';
+  (info.samples || []).forEach(s => {
+    const b = document.createElement('button');
+    b.className = 'btn';
+    b.textContent = '▶ ' + s.label;
+    b.onclick = () => runAnalysis({ type: 'sample', id: s.id });
+    sb.appendChild(b);
+  });
+  drawTimeline();
+  drawLiveChart();
+}
+
+// --- Dropzone & File ---
+const dz = $('dropzone');
+dz.onclick = () => $('fileInput').click();
+dz.ondragover = e => { e.preventDefault(); dz.classList.add('drag'); };
+dz.ondragleave = () => dz.classList.remove('drag');
+dz.ondrop = e => {
+  e.preventDefault(); dz.classList.remove('drag');
+  if (e.dataTransfer.files[0]) runAnalysis({ type: 'file', file: e.dataTransfer.files[0] });
+};
+$('fileInput').onchange = e => {
+  if (e.target.files[0]) runAnalysis({ type: 'file', file: e.target.files[0] });
+};
+
+$('thrSlider').oninput = () => {
+  $('thrVal').textContent = Number($('thrSlider').value).toFixed(2);
+  if (currentAnalysis) {
+    currentAnalysis.threshold = Number($('thrSlider').value);
+    applyThresholdLocally();
+  }
+};
+$('winSlider').oninput = () => $('winVal').textContent = $('winSlider').value;
+$('reanalyzeBtn').onclick = () => { if (lastSource) runAnalysis(lastSource); };
+
+// --- Run Video Analysis ---
+async function runAnalysis(source) {
+  lastSource = source;
+  const btn = $('reanalyzeBtn');
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner"></span> ANALİZ EDİLİYOR...';
+  $('verdictWord').textContent = 'ANALİZ...';
+  $('verdictBox').className = 'verdict-box';
+
+  const fd = new FormData();
+  if (source.type === 'file') fd.append('file', source.file);
+  else fd.append('sample_id', source.id);
+  fd.append('model', $('modelSelect').value);
+  fd.append('threshold', $('thrSlider').value);
+  fd.append('n_windows', $('winSlider').value);
+  fd.append('compare', $('compareCheck').checked ? 'true' : 'false');
+  fd.append('save_clips', 'true');
+
+  try {
+    const resp = await fetch('/api/analyze', { method: 'POST', body: fd });
+    const data = await resp.json();
+    if (!resp.ok) throw new Error(data.detail || 'Analiz başarısız');
+    currentAnalysis = data;
+    renderAnalysis(data);
+    loadIncidents();
+  } catch (err) {
+    $('verdictWord').textContent = 'HATA';
+    $('cmpNote').style.display = 'block';
+    $('cmpNote').textContent = err.message;
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'YENİDEN ANALİZ ET';
+  }
+}
+
+function renderAnalysis(data) {
+  const vp = $('videoPlayer');
+  $('videoEmpty').style.display = 'none';
+  vp.src = data.video_url;
+  vp.load();
+  $('downloadJsonBtn').disabled = false;
+  $('timelineLegend').textContent = data.alt_model
+    ? `— ${data.model}   -·- ${data.alt_model}`
+    : `— ${data.model}`;
+  applyThresholdLocally();
+  renderSegments(data.segments || []);
+}
+
+function applyThresholdLocally() {
+  const data = currentAnalysis;
+  if (!data) return;
+  const thr = Number($('thrSlider').value);
+  const probs = data.windows.map(w => w.prob);
+  const mx = Math.max(...probs);
+  const mean = probs.reduce((a, b) => a + b, 0) / probs.length;
+  const ratio = probs.filter(p => p >= thr).length / probs.length;
+  const isThreat = mx >= thr;
+
+  $('verdictThr').textContent = `eşik ${Math.round(thr * 100)}%`;
+  $('verdictThrMark').style.left = `${thr * 100}%`;
+  $('verdictBox').className = 'verdict-box ' + (isThreat ? 'threat' : 'clear');
+  $('verdictWord').textContent = isThreat ? 'THREAT' : 'CLEAR';
+  const gf = $('verdictGauge');
+  gf.style.width = `${(mx * 100).toFixed(1)}%`;
+  gf.className = 'gauge-fill' + (isThreat ? ' hot' : '');
+
+  $('stPeak').textContent = `${(mx * 100).toFixed(1)}%`;
+  $('stMean').textContent = `${(mean * 100).toFixed(1)}%`;
+  $('stRatio').textContent = `${Math.round(ratio * 100)}%`;
+  $('stWin').textContent = `${data.windows.length}`;
+  $('stDur').textContent = `${data.duration.toFixed(1)} sn`;
+  $('stModel').textContent = data.model;
+
+  if (data.alt_model) {
+    const altMx = data.alt_max_prob;
+    $('cmpNote').style.display = 'block';
+    $('cmpNote').textContent = `KARŞILAŞTIRMA · ${data.alt_model}: ${altMx >= thr ? 'THREAT' : 'CLEAR'} (tepe ${(altMx * 100).toFixed(1)}%)`;
+  } else {
+    $('cmpNote').style.display = 'none';
+  }
+  drawTimeline();
+  syncVideoHud();
+}
+
+function renderSegments(segs) {
+  const card = $('segmentsCard');
+  const list = $('segmentsList');
+  if (!segs.length) { card.style.display = 'none'; return; }
+  card.style.display = 'block';
+  $('segCountLabel').textContent = `${segs.length} tehdit aralığı`;
+  list.innerHTML = segs.map(s => `
+    <div class="seg-card">
+      ${s.thumb_url ? `<img src="${s.thumb_url}" onclick="seekTo(${s.start})" title="Bu ana atla">` : ''}
+      <div class="seg-body">
+        <div class="seg-meta">
+          <span>${s.start.toFixed(1)}s – ${s.end.toFixed(1)}s</span>
+          <span class="hot">%${(s.max_prob * 100).toFixed(1)}</span>
+        </div>
+        <div class="seg-actions">
+          <button class="btn sm" onclick="seekTo(${s.start})">▶ Oynat</button>
+          ${s.clip_url ? `<a class="btn sm" href="${s.clip_url}?download=1" download>⬇ Klip</a>` : ''}
+        </div>
+      </div>
+    </div>
+  `).join('');
+}
+
+window.seekTo = function(sec) {
+  const vp = $('videoPlayer');
+  if (!vp.src) return;
+  vp.currentTime = Math.max(0, sec);
+  vp.play().catch(() => {});
+};
+
+// --- Sync Video HUD with playback ---
+function probAtTime(t) {
+  if (!currentAnalysis || !currentAnalysis.windows.length) return null;
+  for (const w of currentAnalysis.windows) {
+    if (t >= w.t_start && t <= w.t_end) return w.prob;
+  }
+  let best = currentAnalysis.windows[0];
+  let bestD = Infinity;
+  for (const w of currentAnalysis.windows) {
+    const d = Math.abs(w.t_mid - t);
+    if (d < bestD) { bestD = d; best = w; }
+  }
+  return best.prob;
+}
+
+function syncVideoHud() {
+  const vp = $('videoPlayer');
+  const t = vp.currentTime || 0;
+  const dur = currentAnalysis ? currentAnalysis.duration : (vp.duration || 0);
+  $('videoTimeLabel').textContent = `${t.toFixed(1)}s / ${dur.toFixed(1)}s`;
+  const p = probAtTime(t);
+  const stage = $('videoStage');
+  const pill = $('videoHudPill');
+  const probEl = $('videoHudProb');
+  const bar = $('videoHudBar');
+
+  if (p === null) {
+    stage.className = 'stage';
+    pill.className = 'hud-pill idle'; pill.textContent = 'BEKLEMEDE';
+    probEl.style.display = 'none';
+    bar.style.width = '0%';
+    return;
+  }
+  const thr = Number($('thrSlider').value);
+  const hot = p >= thr;
+  stage.className = 'stage ' + (hot ? 'alarm' : 'safe');
+  pill.className = 'hud-pill ' + (hot ? 'threat' : 'clear');
+  pill.textContent = hot ? '⚠ THREAT' : '● CLEAR';
+  probEl.style.display = 'inline-block';
+  probEl.textContent = `${(p * 100).toFixed(1)}%`;
+  bar.style.width = `${(p * 100).toFixed(1)}%`;
+  bar.className = 'hud-bar-fill' + (hot ? ' hot' : '');
+  drawTimeline();
+}
+
+$('videoPlayer').addEventListener('timeupdate', syncVideoHud);
+$('videoPlayer').addEventListener('seeked', syncVideoHud);
+
+// --- Interactive Canvas Timeline ---
+function drawTimeline() {
+  const cv = $('timelineCanvas');
+  const ctx = cv.getContext('2d');
+  const W = cv.width, H = cv.height;
+  ctx.clearRect(0, 0, W, H);
+  ctx.fillStyle = '#070c10';
+  ctx.fillRect(0, 0, W, H);
+
+  // Grid
+  ctx.strokeStyle = '#15222b'; ctx.lineWidth = 1;
+  for (let i = 1; i < 4; i++) {
+    const y = (H * i) / 4;
+    ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
+  }
+
+  const thr = Number($('thrSlider').value);
+  const yThr = H - thr * (H - 14) - 7;
+  ctx.strokeStyle = 'rgba(255,59,48,.75)'; ctx.setLineDash([6, 5]);
+  ctx.beginPath(); ctx.moveTo(0, yThr); ctx.lineTo(W, yThr); ctx.stroke();
+  ctx.setLineDash([]);
+
+  if (!currentAnalysis || !currentAnalysis.windows.length) {
+    ctx.fillStyle = '#5c7280'; ctx.font = '12px monospace';
+    ctx.fillText('Analiz sonrası zaman çizelgesi burada görünür', 16, H / 2);
+    return;
+  }
+
+  const dur = Math.max(currentAnalysis.duration, 0.1);
+  const wins = currentAnalysis.windows;
+  const xOf = t => (t / dur) * W;
+  const yOf = p => H - p * (H - 14) - 7;
+
+  // Red threat spans
+  ctx.fillStyle = 'rgba(255,59,48,.22)';
+  for (const w of wins) {
+    if (w.prob >= thr) {
+      ctx.fillRect(xOf(w.t_start), 0, Math.max(2, xOf(w.t_end) - xOf(w.t_start)), H);
+    }
+  }
+
+  // Alt model line
+  if (currentAnalysis.alt_model) {
+    ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 1.8; ctx.setLineDash([5, 4]);
+    ctx.beginPath();
+    wins.forEach((w, i) => {
+      const x = xOf(w.t_mid), y = yOf(w.alt_prob || 0);
+      i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+    });
+    ctx.stroke(); ctx.setLineDash([]);
+  }
+
+  // Primary model area + line
+  ctx.beginPath();
+  wins.forEach((w, i) => {
+    const x = xOf(w.t_mid), y = yOf(w.prob);
+    i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+  });
+  ctx.strokeStyle = '#f2c230'; ctx.lineWidth = 2.4; ctx.stroke();
+
+  wins.forEach(w => {
+    ctx.fillStyle = w.prob >= thr ? '#ff3b30' : '#f2c230';
+    ctx.beginPath(); ctx.arc(xOf(w.t_mid), yOf(w.prob), 3.5, 0, Math.PI * 2); ctx.fill();
+  });
+
+  // Playhead
+  const curT = $('videoPlayer').currentTime || 0;
+  const px = xOf(Math.min(curT, dur));
+  ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.6;
+  ctx.beginPath(); ctx.moveTo(px, 0); ctx.lineTo(px, H); ctx.stroke();
+}
+
+function timelineSeekFromEvent(e) {
+  if (!currentAnalysis) return;
+  const rect = $('timelineCanvas').getBoundingClientRect();
+  const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+  const target = ratio * currentAnalysis.duration;
+  seekTo(target);
+}
+$('timelineWrap').addEventListener('click', timelineSeekFromEvent);
+$('timelineWrap').addEventListener('mousemove', e => {
+  if (!currentAnalysis) return;
+  const rect = $('timelineCanvas').getBoundingClientRect();
+  const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+  const t = ratio * currentAnalysis.duration;
+  const p = probAtTime(t);
+  $('hoverTime').textContent = p !== null ? `t=${t.toFixed(1)}s · %${(p * 100).toFixed(1)}` : '';
+});
+
+// Download JSON report
+$('downloadJsonBtn').onclick = () => {
+  if (!currentAnalysis) return;
+  const blob = new Blob([JSON.stringify(currentAnalysis, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `threat_watch_${(currentAnalysis.source || 'rapor').replace(/\W+/g, '_')}.json`;
+  a.click();
+};
+
+// ==================== LIVE CAMERA ====================
+$('liveThrSlider').oninput = () => {
+  $('liveThrVal').textContent = Number($('liveThrSlider').value).toFixed(2);
+  drawLiveChart();
+};
+$('liveSmoothSlider').oninput = () => $('liveSmoothVal').textContent = $('liveSmoothSlider').value;
+
+async function startCamera() {
+  try {
+    liveStream = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 640 }, height: { ideal: 480 } }, audio: false });
+    const lv = $('liveVideo');
+    lv.srcObject = liveStream;
+    $('liveEmpty').style.display = 'none';
+    $('startCamBtn').disabled = true;
+    $('stopCamBtn').disabled = false;
+    $('liveStatusText').textContent = '● AKTİF (30 FPS)';
+    $('liveHudPill').textContent = 'HAZIRLANIYOR...';
+    liveTimer = setInterval(sendLiveFrame, 250);
+  } catch (err) {
+    $('liveStatusText').textContent = 'KAMERA İZNİ YOK';
+    alert('Kamera açılamadı: ' + err.message);
+  }
+}
+
+function stopCamera() {
+  if (liveTimer) { clearInterval(liveTimer); liveTimer = null; }
+  if (liveStream) { liveStream.getTracks().forEach(t => t.stop()); liveStream = null; }
+  $('liveVideo').srcObject = null;
+  $('liveEmpty').style.display = 'flex';
+  $('startCamBtn').disabled = false;
+  $('stopCamBtn').disabled = true;
+  $('liveStatusText').textContent = 'KAPALI';
+  $('liveStage').className = 'stage';
+  $('liveHudPill').className = 'hud-pill idle';
+  $('liveHudPill').textContent = 'HAZIR';
+  $('liveHudProb').style.display = 'none';
+}
+
+async function sendLiveFrame() {
+  if (liveInFlight || !liveStream) return;
+  const lv = $('liveVideo');
+  if (!lv.videoWidth) return;
+  liveInFlight = true;
+  const t0 = performance.now();
+  try {
+    const cv = $('captureCanvas');
+    const ctx = cv.getContext('2d');
+    ctx.drawImage(lv, 0, 0, cv.width, cv.height);
+    const blob = await new Promise(r => cv.toBlob(r, 'image/jpeg', 0.8));
+    const qs = new URLSearchParams({
+      session_id: liveSessionId,
+      model: $('liveModelSelect').value,
+      threshold: $('liveThrSlider').value,
+      smooth: $('liveSmoothSlider').value,
+    });
+    const resp = await fetch('/api/live/frame?' + qs.toString(), { method: 'POST', body: blob });
+    const data = await resp.json();
+    $('liveLatency').textContent = `${Math.round(performance.now() - t0)} ms`;
+
+    if (!data.ready) {
+      $('liveHudPill').className = 'hud-pill idle';
+      $('liveHudPill').textContent = `HAZIRLANIYOR ${data.buffer}/${data.min_frames}`;
+      return;
+    }
+
+    const p = data.prob;
+    const hot = data.verdict === 'THREAT';
+    liveHist.push(p);
+    if (liveHist.length > 80) liveHist.shift();
+
+    $('liveStage').className = 'stage ' + (hot ? 'alarm' : 'safe');
+    $('liveHudPill').className = 'hud-pill ' + (hot ? 'threat' : 'clear');
+    $('liveHudPill').textContent = hot ? '⚠ THREAT' : '● CLEAR';
+    $('liveHudProb').style.display = 'inline-block';
+    $('liveHudProb').textContent = `${(p * 100).toFixed(1)}%`;
+    $('liveHudBar').style.width = `${(p * 100).toFixed(1)}%`;
+    $('liveHudBar').className = 'hud-bar-fill' + (hot ? ' hot' : '');
+
+    if (hot && $('liveSoundCheck').checked) playBeep();
+    if (data.event) {
+      liveEvents.unshift(data.event);
+      liveEvents = liveEvents.slice(0, 12);
+      renderLiveEvents();
+      loadIncidents();
+    }
+    drawLiveChart();
+  } catch (_) {
+  } finally {
+    liveInFlight = false;
+  }
+}
+
+function drawLiveChart() {
+  const cv = $('liveCanvas');
+  const ctx = cv.getContext('2d');
+  const W = cv.width, H = cv.height;
+  ctx.clearRect(0, 0, W, H);
+  ctx.fillStyle = '#070c10'; ctx.fillRect(0, 0, W, H);
+
+  const thr = Number($('liveThrSlider').value);
+  const yThr = H - thr * (H - 14) - 7;
+  ctx.strokeStyle = 'rgba(255,59,48,.75)'; ctx.setLineDash([6, 5]);
+  ctx.beginPath(); ctx.moveTo(0, yThr); ctx.lineTo(W, yThr); ctx.stroke();
+  ctx.setLineDash([]);
+
+  if (liveHist.length < 2) return;
+  const maxPts = 80;
+  ctx.beginPath();
+  liveHist.forEach((p, i) => {
+    const x = W - (liveHist.length - 1 - i) * (W / (maxPts - 1));
+    const y = H - p * (H - 14) - 7;
+    i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+  });
+  ctx.strokeStyle = '#f2c230'; ctx.lineWidth = 2.2; ctx.stroke();
+  const lastP = liveHist[liveHist.length - 1];
+  ctx.fillStyle = lastP >= thr ? '#ff3b30' : '#2ee58d';
+  ctx.beginPath(); ctx.arc(W - 3, H - lastP * (H - 14) - 7, 4.5, 0, Math.PI * 2); ctx.fill();
+}
+
+function renderLiveEvents() {
+  $('liveEventsCount').textContent = `${liveEvents.length} kayıt`;
+  if (!liveEvents.length) {
+    $('liveEventsList').innerHTML = '<div class="inc-empty">Eşik aşıldığında son ~5 sn\'lik .mp4 klip ve kare buraya otomatik düşer.</div>';
+    return;
+  }
+  $('liveEventsList').innerHTML = liveEvents.map(ev => `
+    <div class="seg-card">
+      ${ev.thumb_url ? `<img src="${ev.thumb_url}" onclick="openClip('${ev.clip_url || ''}', '${ev.time} · %${(ev.prob*100).toFixed(1)}')">` : ''}
+      <div class="seg-body">
+        <div class="seg-meta">
+          <span>${ev.time} (${ev.range})</span>
+          <span class="hot">%${(ev.prob * 100).toFixed(1)}</span>
+        </div>
+        <div class="seg-actions">
+          ${ev.clip_url ? `<button class="btn sm" onclick="openClip('${ev.clip_url}', '${ev.time} · Canlı Olay')">▶ İzle</button>` : ''}
+          ${ev.clip_url ? `<a class="btn sm" href="${ev.clip_url}?download=1" download>⬇ .mp4</a>` : ''}
+        </div>
+      </div>
+    </div>
+  `).join('');
+}
+
+$('startCamBtn').onclick = startCamera;
+$('stopCamBtn').onclick = stopCamera;
+$('resetLiveBtn').onclick = async () => {
+  await fetch('/api/live/reset?session_id=' + encodeURIComponent(liveSessionId), { method: 'POST' });
+  liveHist = []; liveEvents = [];
+  renderLiveEvents(); drawLiveChart();
+};
+
+// ==================== INCIDENTS ====================
+async function loadIncidents() {
+  const res = await fetch('/api/incidents');
+  const data = await res.json();
+  const items = data.incidents || [];
+  $('incCount').textContent = items.length;
+  const g = $('incidentsGrid');
+  if (!items.length) {
+    g.innerHTML = '<div class="inc-empty">Henüz kaydedilmiş olay yok.</div>';
+    return;
+  }
+  g.innerHTML = items.map(ev => `
+    <div class="seg-card">
+      ${ev.thumb_url ? `<img src="${ev.thumb_url}" onclick="openClip('${ev.clip_url || ''}', '${ev.source} · ${ev.range}')">` : ''}
+      <div class="seg-body">
+        <div class="seg-meta">
+          <span>${ev.source}</span>
+          <span class="hot">%${(ev.prob * 100).toFixed(1)}</span>
+        </div>
+        <div class="seg-meta" style="color:var(--dim);font-size:.7rem">
+          <span>${ev.time} · ${ev.range}</span>
+          <span>${ev.model}</span>
+        </div>
+        <div class="seg-actions">
+          ${ev.clip_url ? `<button class="btn sm" onclick="openClip('${ev.clip_url}', '${ev.source} · ${ev.range}')">▶ İzle</button>` : ''}
+          ${ev.clip_url ? `<a class="btn sm" href="${ev.clip_url}?download=1" download>⬇ .mp4</a>` : ''}
+          <button class="btn sm danger" style="flex:0" onclick="delIncident('${ev.id}')">✕</button>
+        </div>
+      </div>
+    </div>
+  `).join('');
+}
+$('refreshIncBtn').onclick = loadIncidents;
+
+window.delIncident = async id => {
+  await fetch('/api/incidents/' + encodeURIComponent(id), { method: 'DELETE' });
+  loadIncidents();
+};
+
+window.openClip = (url, title) => {
+  if (!url) return;
+  $('modalTitle').textContent = title || 'OLAY KLİBİ';
+  $('modalVideo').src = url;
+  $('clipModal').classList.add('open');
+};
+$('closeModalBtn').onclick = () => {
+  $('modalVideo').pause(); $('modalVideo').src = '';
+  $('clipModal').classList.remove('open');
+};
+$('clipModal').onclick = e => { if (e.target === $('clipModal')) $('closeModalBtn').click(); };
+
+init();
+</script>
+</body>
+</html>

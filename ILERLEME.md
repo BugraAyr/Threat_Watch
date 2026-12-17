@@ -9,5 +9,6 @@ PY = C:\Users\bugra\orkestra\dl-proje\.venv\Scripts\python.exe
 - [bitti] `scripts/plot_curves.py` & `scripts/error_analysis.py` -> `results/curves.png`, `results/model_comparison.png`, `results/error_samples.png`, `results/error_analysis.json` (baseline 12 hata, gru 7 hata).
 - [bitti] `src/app.py` -> Gradio HUD arayüzü (model seçimi, eşik kaydırıcı, CUDA desteği), canlı ekran görüntüleri `results/screens/`.
 - [bitti] Webcam/`.webm` sıralı video çözme düzeltmesi (`src/common.py`), kullanışlı HUD arayüzü (`src/app.py`: tek ekranda akış, tek tık örnek klipler, tehdit anları galerisi, `gru` vs `baseline` karşılaştırma, JSON rapor, 4. kareden hızlı canlı izleme, yumuşatma, otomatik olay/kare kaydı, sesli uyarı), 4 ekran görüntüsü (`results/screens/01..04`).
-- [bitti] `tests/test_all.py` -> 15 test (GPU venv'de 15/15 geçti).
+- [bitti] FastAPI + HTML5 Canvas canlı web uygulaması (`src/web_app.py`, `src/static/index.html`): 30 FPS canlı kamera + otomatik `.mp4` tehdit klibi kaydı, senkronize video oynatıcı + tıklanabilir zaman çizelgesi, olay galerisi, 4 güncel ekran görüntüsü (`results/screens/01..04`).
+- [bitti] `tests/test_all.py` -> 16 test (GPU venv'de 16/16 geçti).
 - [bitti] `RAPOR.md`, `README.md`, `requirements.txt` tamamlandı.
