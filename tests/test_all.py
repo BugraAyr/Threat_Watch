@@ -247,14 +247,19 @@ def test_web_app_api_analyze_and_live(tmp_path, monkeypatch):
     assert (tmp_path / "feedback" / f"{ev_id}.json").exists()
     assert client.get("/api/events/export?fmt=csv").status_code == 200
 
-    # 3) Canlı akış: 4 karede hızlı tahmin + otomatik olay kaydı
-    ok, enc = cv2.imencode(".jpg", np.full((120, 160, 3), 100, dtype=np.uint8))
+    # 3) Canlı akış: boş siyah ekranda alarm ENGELİ + hareketli karede hızlı tahmin & olay kaydı
+    ok, enc_blk = cv2.imencode(".jpg", np.zeros((120, 160, 3), dtype=np.uint8))
     assert ok
-    jpg = enc.tobytes()
-    for _ in range(app.LIVE_MIN_FRAMES - 1):
-        lr = client.post("/api/live/frame?session_id=t1&model=gru&threshold=0.0", content=jpg).json()
-        assert lr["ready"] is False
-    lr = client.post("/api/live/frame?session_id=t1&model=gru&threshold=0.0", content=jpg).json()
+    for _ in range(app.LIVE_MIN_FRAMES):
+        blk = client.post("/api/live/frame?session_id=blk&model=gru&threshold=0.5", content=enc_blk.tobytes()).json()
+    assert blk["verdict"] == "CLEAR" and blk["gated"] == "BOŞ EKRAN"
+
+    for i in range(app.LIVE_MIN_FRAMES):
+        rng_img = np.random.randint(0, 255, (120, 160, 3), dtype=np.uint8)
+        _, enc = cv2.imencode(".jpg", rng_img)
+        lr = client.post("/api/live/frame?session_id=t1&model=gru&threshold=0.0", content=enc.tobytes()).json()
+        if i < app.LIVE_MIN_FRAMES - 1:
+            assert lr["ready"] is False
     assert lr["ready"] is True and lr["verdict"] == "THREAT" and lr["event"] is not None
 
     # 4) Ayarlar & kamera ekle/kaldır

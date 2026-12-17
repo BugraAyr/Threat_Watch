@@ -361,6 +361,10 @@ class CameraWorker:
     def _run_inference(self, now: float, bgr: np.ndarray):
         buf = self._buf_rgb
         clip = np.stack([buf[int(i)] for i in uniform_indices(len(buf), N_FRAMES)]) if len(buf) < N_FRAMES else np.stack(buf)
+        if float(clip.std()) < 8.0 or float(np.abs(np.diff(np.stack(buf).astype(np.float32), axis=0)).mean()) < 3.0:
+            self.prob = 0.0
+            self.verdict = "CLEAR"
+            return
         try:
             with _GPU_LOCK:
                 model_name, mdl = load(self.manager.results_dir, model_name=self.manager.model_choice)

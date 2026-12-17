@@ -49,8 +49,12 @@ MEDIA_DIR = DATA / "web_media"
 MEDIA_DIR.mkdir(parents=True, exist_ok=True)
 INCIDENTS_DIR.mkdir(parents=True, exist_ok=True)
 
-LIVE_COOLDOWN = 4.0
+LIVE_COOLDOWN = 5.0
 LIVE_CLIP_FRAMES = 20
+LIVE_DEFAULT_THR = 0.80
+LIVE_CONFIRM_STREAK = 3      # tek anlık sıçrama yerine 3 ardışık ölçüm eşiği aşmalı
+MIN_STD = 8.0                # boş / tek renk (siyah/beyaz) ekran filtresi
+MIN_MOTION = 3.0             # hareketsiz sahne filtresi (ardışık kare ort. mutlak farkı)
 
 
 class CameraCreate(BaseModel):
@@ -454,8 +458,9 @@ def create_app(results_dir=None, db_path: Path = SOC_DB, auto_start_demo: bool =
         session_id: str = Query(default="webcam"),
         source_label: str = Query(default="Canlı Kamera"),
         model: str = Query(default="auto"),
-        threshold: float = Query(default=THRESHOLD),
+        threshold: float = Query(default=LIVE_DEFAULT_THR),
         smooth: int = Query(default=3),
+        dual_check: bool = Query(default=True),
     ):
         raw = await request.body()
         if not raw:
@@ -468,11 +473,16 @@ def create_app(results_dir=None, db_path: Path = SOC_DB, auto_start_demo: bool =
         try:
             with _GPU_LOCK:
                 active_name, mdl = load(results_dir, model_name=m_name)
+                alt_mdl = None
+                if dual_check and model == "auto":
+                    other = "baseline" if active_name == "gru" else "gru"
+                    if find_checkpoint(results_dir, model_name=other)[1] is not None:
+                        _, alt_mdl = load(results_dir, model_name=other)
         except NoCheckpoint as e:
             raise HTTPException(status_code=503, detail=str(e))
 
         st = live_sessions.setdefault(session_id, {
-            "buf_rgb": [], "buf_bgr": [], "raw_hist": [], "last_event_t": 0.0,
+            "buf_rgb": [], "buf_bgr": [], "raw_hist": [], "last_event_t": 0.0, "streak": 0,
         })
         rgb_small = cv2.cvtColor(
             cv2.resize(bgr, (CACHE_SIZE, CACHE_SIZE), interpolation=cv2.INTER_AREA), cv2.COLOR_BGR2RGB
@@ -486,11 +496,38 @@ def create_app(results_dir=None, db_path: Path = SOC_DB, auto_start_demo: bool =
 
         buf = st["buf_rgb"]
         clip = np.stack([buf[int(i)] for i in uniform_indices(len(buf), N_FRAMES)]) if len(buf) < N_FRAMES else np.stack(buf)
+
+        # 1) Boş ekran (siyah/beyaz) ve hareketsiz sahne kapısı (Motion Gate)
+        frame_std = float(clip.std())
+        motion = float(np.abs(np.diff(np.stack(buf).astype(np.float32), axis=0)).mean())
+        thr = float(threshold)
+        if frame_std < MIN_STD or (thr > 0.0 and motion < MIN_MOTION):
+            st["streak"] = 0
+            st["raw_hist"] = (st["raw_hist"] + [0.0])[-60:]
+            reason = "BOŞ EKRAN" if frame_std < MIN_STD else "HAREKET YOK"
+            return {"ready": True, "prob": 0.0, "raw_prob": 0.0, "verdict": "CLEAR",
+                    "gated": reason, "motion": round(motion, 2), "buffer": n_buf,
+                    "target_frames": N_FRAMES, "model": active_name, "event": None}
+
+        # 2) GPU çıkarımı + isteğe bağlı çift model (gru + baseline) doğrulaması
         with _GPU_LOCK:
-            p_raw = float(predict_clip(mdl, clip))
+            p_main = float(predict_clip(mdl, clip))
+            if alt_mdl is not None:
+                p_alt = float(predict_clip(alt_mdl, clip))
+                p_raw = min(p_main, p_alt)  # iki modelin ikisi de şiddet demeli
+            else:
+                p_raw = p_main
+
         st["raw_hist"] = (st["raw_hist"] + [p_raw])[-60:]
         p = float(np.mean(st["raw_hist"][-max(1, min(int(smooth), 10)):]))
-        verdict = "THREAT" if p >= float(threshold) else "CLEAR"
+
+        # 3) Ardışık onay (tek karelik ani sıçramaları ele)
+        if p >= thr:
+            st["streak"] += 1
+        else:
+            st["streak"] = 0
+        required = 1 if thr <= 0.0 else LIVE_CONFIRM_STREAK
+        verdict = "THREAT" if (p >= thr and st["streak"] >= required) else "CLEAR"
 
         event = None
         now = time.time()
@@ -509,7 +546,8 @@ def create_app(results_dir=None, db_path: Path = SOC_DB, auto_start_demo: bool =
             })
 
         return {"ready": True, "prob": round(p, 4), "raw_prob": round(p_raw, 4),
-                "verdict": verdict, "buffer": n_buf, "target_frames": N_FRAMES,
+                "verdict": verdict, "gated": None, "motion": round(motion, 2),
+                "streak": st["streak"], "buffer": n_buf, "target_frames": N_FRAMES,
                 "model": active_name, "event": event}
 
     @app.post("/api/live/reset")

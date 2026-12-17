@@ -200,12 +200,17 @@
         <div class="card">
           <div class="card-head">
             <span id="liveSourceTitle">CANLI KAYNAK</span>
-            <button class="btn danger sm" id="stopLiveBtn" style="display:none">■ Durdur</button>
+            <div style="display:flex;gap:6px">
+              <button class="btn sm" id="roiBtn" style="display:none" title="Sadece kamera görüntüsünü seç (YouTube kenarlarını kes)">✂ Bölge Seç</button>
+              <button class="btn sm" id="roiClearBtn" style="display:none">↺ Tam Ekran</button>
+              <button class="btn danger sm" id="stopLiveBtn" style="display:none">■ Durdur</button>
+            </div>
           </div>
 
           <div class="stage" id="liveStage">
             <video id="liveVideo" autoplay playsinline muted></video>
             <img id="liveImg" alt="IP Kamera">
+            <canvas id="roiOverlay" style="position:absolute;inset:0;width:100%;height:100%;display:none;cursor:crosshair;z-index:6"></canvas>
             <div class="empty-picker" id="liveEmpty">
               <h2>Bir canlı kamera veya MOBESE yayını bağla</h2>
               <p>Kendi bilgisayar kameranı, tarayıcıda açık bir canlı MOBESE/şehir kamerası sekmesini ya da yerel IP/telefon kameranı tek tıkla bağlayabilirsin.</p>
@@ -247,7 +252,7 @@
             <div class="status-big" id="statusBig">BAĞLANTI YOK</div>
             <div class="bar">
               <div class="bar-fill" id="statusBar"></div>
-              <div class="bar-thr" id="statusThrMark" style="left:50%"></div>
+              <div class="bar-thr" id="statusThrMark" style="left:80%"></div>
             </div>
             <div class="status-sub">
               <span id="statusPct">Olasılık: -</span>
@@ -256,8 +261,8 @@
           </div>
 
           <div class="ctrl">
-            <label><span>Alarm Eşiği</span><b id="thrLbl">0.50</b></label>
-            <input type="range" id="thrRange" min="0.20" max="0.90" step="0.05" value="0.50">
+            <label><span>Alarm Eşiği</span><b id="thrLbl">0.80</b></label>
+            <input type="range" id="thrRange" min="0.30" max="0.95" step="0.05" value="0.80">
           </div>
           <label class="check">
             <input type="checkbox" id="soundChk">
@@ -351,6 +356,8 @@ let sessionId = 's_' + Math.random().toString(36).slice(2, 9);
 let sourceLabel = 'Canlı Kamera';
 let audioCtx = null;
 let vData = null;
+let roi = null; // {x, y, w, h} 0..1 normalize kırpma alanı
+let roiSelecting = false, roiStart = null;
 
 // Tabs
 document.querySelectorAll('.tab').forEach(b => {
@@ -417,6 +424,10 @@ async function stopLive() {
   $('liveEmpty').style.display = 'flex';
   $('liveHud').classList.remove('show');
   $('stopLiveBtn').style.display = 'none';
+  $('roiBtn').style.display = 'none';
+  $('roiClearBtn').style.display = 'none';
+  $('roiOverlay').style.display = 'none';
+  roi = null; roiSelecting = false;
   $('liveSourceTitle').textContent = 'CANLI KAYNAK';
   $('liveStage').className = 'stage';
   $('statusBox').className = 'status-box';
@@ -461,10 +472,65 @@ function startBrowserStream(mode, label) {
   $('liveEmpty').style.display = 'none';
   $('liveHud').classList.add('show');
   $('stopLiveBtn').style.display = 'inline-flex';
+  $('roiBtn').style.display = 'inline-flex';
   $('liveSourceTitle').textContent = label.toUpperCase() + ' · CANLI';
   $('statusBig').textContent = 'HAZIRLANIYOR...';
   liveTimer = setInterval(pushFrame, 260);
 }
+
+// ROI (İzleme Bölgesi) fareyle çizim
+function drawRoiOverlay(curRect) {
+  const ov = $('roiOverlay');
+  ov.width = ov.clientWidth || 640; ov.height = ov.clientHeight || 360;
+  const ctx = ov.getContext('2d');
+  ctx.clearRect(0, 0, ov.width, ov.height);
+  const r = curRect || roi;
+  if (!r) return;
+  ctx.fillStyle = 'rgba(0,0,0,0.45)';
+  ctx.fillRect(0, 0, ov.width, ov.height);
+  const x = r.x * ov.width, y = r.y * ov.height, w = r.w * ov.width, h = r.h * ov.height;
+  ctx.clearRect(x, y, w, h);
+  ctx.strokeStyle = '#f5c542'; ctx.lineWidth = 2; ctx.strokeRect(x, y, w, h);
+}
+$('roiBtn').onclick = () => {
+  roiSelecting = true;
+  $('roiOverlay').style.pointerEvents = 'auto';
+  $('roiOverlay').style.display = 'block';
+  drawRoiOverlay();
+};
+$('roiClearBtn').onclick = () => {
+  roi = null; roiSelecting = false;
+  $('roiOverlay').style.display = 'none';
+  $('roiClearBtn').style.display = 'none';
+};
+$('roiOverlay').onmousedown = e => {
+  if (!roiSelecting) return;
+  const b = $('roiOverlay').getBoundingClientRect();
+  roiStart = { x: (e.clientX - b.left) / b.width, y: (e.clientY - b.top) / b.height };
+};
+$('roiOverlay').onmousemove = e => {
+  if (!roiSelecting || !roiStart) return;
+  const b = $('roiOverlay').getBoundingClientRect();
+  const cx = Math.max(0, Math.min(1, (e.clientX - b.left) / b.width));
+  const cy = Math.max(0, Math.min(1, (e.clientY - b.top) / b.height));
+  drawRoiOverlay({ x: Math.min(roiStart.x, cx), y: Math.min(roiStart.y, cy), w: Math.abs(cx - roiStart.x), h: Math.abs(cy - roiStart.y) });
+};
+$('roiOverlay').onmouseup = e => {
+  if (!roiSelecting || !roiStart) return;
+  const b = $('roiOverlay').getBoundingClientRect();
+  const cx = Math.max(0, Math.min(1, (e.clientX - b.left) / b.width));
+  const cy = Math.max(0, Math.min(1, (e.clientY - b.top) / b.height));
+  const r = { x: Math.min(roiStart.x, cx), y: Math.min(roiStart.y, cy), w: Math.abs(cx - roiStart.x), h: Math.abs(cy - roiStart.y) };
+  roiStart = null; roiSelecting = false;
+  if (r.w > 0.08 && r.h > 0.08) {
+    roi = r;
+    $('roiClearBtn').style.display = 'inline-flex';
+    $('roiOverlay').style.pointerEvents = 'none';
+    drawRoiOverlay();
+  } else {
+    $('roiOverlay').style.display = 'none';
+  }
+};
 
 async function pushFrame() {
   if (inFlight || !mediaStream) return;
@@ -474,7 +540,12 @@ async function pushFrame() {
   const t0 = performance.now();
   try {
     const c = $('cap');
-    c.getContext('2d').drawImage(v, 0, 0, c.width, c.height);
+    const ctx = c.getContext('2d');
+    if (roi) {
+      ctx.drawImage(v, roi.x * v.videoWidth, roi.y * v.videoHeight, roi.w * v.videoWidth, roi.h * v.videoHeight, 0, 0, c.width, c.height);
+    } else {
+      ctx.drawImage(v, 0, 0, c.width, c.height);
+    }
     const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.8));
     const qs = new URLSearchParams({
       session_id: sessionId,
@@ -489,7 +560,7 @@ async function pushFrame() {
       $('livePill').textContent = `HAZIRLANIYOR ${d.buffer}/${d.min_frames}`;
       return;
     }
-    updateLiveUI(d.prob, d.verdict === 'THREAT');
+    updateLiveUI(d.prob, d.verdict === 'THREAT', d.gated);
     if (d.event) loadEvents();
   } catch (_) {
   } finally { inFlight = false; }
@@ -530,20 +601,20 @@ async function pollIpCam() {
   } catch (_) {}
 }
 
-function updateLiveUI(prob, isThreat) {
+function updateLiveUI(prob, isThreat, gated) {
   liveHist.push(prob);
   if (liveHist.length > 75) liveHist.shift();
   const pct = (prob * 100).toFixed(1) + '%';
   $('liveStage').className = 'stage ' + (isThreat ? 'alarm' : 'safe');
   $('livePill').className = 'pill ' + (isThreat ? 'alarm' : 'safe');
-  $('livePill').textContent = isThreat ? '⚠ ŞİDDET ALGILANDI' : '● NORMAL';
+  $('livePill').textContent = isThreat ? '⚠ ŞİDDET ALGILANDI' : (gated ? `● NORMAL (${gated})` : '● NORMAL');
   $('liveProbPill').textContent = pct;
 
   $('statusBox').className = 'status-box ' + (isThreat ? 'alarm' : 'safe');
   $('statusBig').textContent = isThreat ? 'ŞİDDET ALGILANDI' : 'NORMAL';
   $('statusBar').style.width = pct;
   $('statusBar').className = 'bar-fill' + (isThreat ? ' hot' : '');
-  $('statusPct').textContent = 'Olasılık: ' + pct;
+  $('statusPct').textContent = gated ? `Durum: ${gated}` : ('Olasılık: ' + pct);
   if (isThreat) beep();
   drawChart($('liveChart'), liveHist, Number($('thrRange').value));
 }
